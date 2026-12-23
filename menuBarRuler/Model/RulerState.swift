@@ -139,6 +139,6 @@ final class RulerState {
         if metrics.isCalibrated != previousCalibrated {
             isBannerDismissed = false
         }
-        clampOrigin(within: metrics.screenFrame.size)
+        clampOrigin(within: metrics.visibleFrame.size)
     }
 }

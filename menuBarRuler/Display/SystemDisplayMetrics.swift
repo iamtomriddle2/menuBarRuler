@@ -21,7 +21,7 @@ struct SystemDisplayMetrics: DisplayMetricsProviding {
             return DisplayMetrics(
                 pointsPerMillimeter: Self.emergencyPointsPerMM,
                 isBuiltIn: false,
-                screenFrame: screen.frame,
+                visibleFrame: screen.visibleFrame,
                 source: .edidFallback(reason: .missingDisplayMode)
             )
         }
@@ -33,7 +33,7 @@ struct SystemDisplayMetrics: DisplayMetricsProviding {
             return DisplayMetrics(
                 pointsPerMillimeter: edidPointsPerMM(for: displayID, fallbackFrame: screen.frame),
                 isBuiltIn: builtIn,
-                screenFrame: screen.frame,
+                visibleFrame: screen.visibleFrame,
                 source: .edidFallback(reason: .missingDisplayMode)
             )
         }
@@ -53,7 +53,7 @@ struct SystemDisplayMetrics: DisplayMetricsProviding {
             return DisplayMetrics(
                 pointsPerMillimeter: ppm,
                 isBuiltIn: true,
-                screenFrame: screen.frame,
+                visibleFrame: screen.visibleFrame,
                 source: .specTable(modelIdentifier: modelID, modelName: spec.modelName)
             )
         }
@@ -85,7 +85,7 @@ struct SystemDisplayMetrics: DisplayMetricsProviding {
         return DisplayMetrics(
             pointsPerMillimeter: ppm,
             isBuiltIn: builtIn,
-            screenFrame: screen.frame,
+            visibleFrame: screen.visibleFrame,
             source: .edidFallback(reason: reason)
         )
     }

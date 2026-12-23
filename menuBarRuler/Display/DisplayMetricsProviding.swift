@@ -33,7 +33,7 @@ enum CalibrationSource: Equatable, Sendable {
 struct DisplayMetrics: Equatable, Sendable {
     let pointsPerMillimeter: Double
     let isBuiltIn: Bool
-    let screenFrame: CGRect
+    let visibleFrame: CGRect
     let source: CalibrationSource
 
     /// `true` only when the screen is a built-in display matched in `MacModelSpecs`.

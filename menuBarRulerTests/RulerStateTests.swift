@@ -1,0 +1,111 @@
+import CoreGraphics
+import SwiftUI
+import Testing
+@testable import menuBarRuler
+
+@MainActor
+struct RulerStateTests {
+    private let bounds = CGSize(width: 1440, height: 900)
+
+    private func makeState() -> RulerState {
+        RulerState(displayMetrics: DisplayMetrics(
+            pointsPerMillimeter: 5.0,
+            isBuiltIn: true,
+            visibleFrame: CGRect(origin: .zero, size: bounds),
+            source: .edidFallback(reason: .externalDisplay)
+        ))
+    }
+
+    private func assertInsideBounds(_ state: RulerState) {
+        let margin = RulerState.screenMarginPoints - 0.001
+        let corners = [
+            state.localToOverlay(.zero),
+            state.localToOverlay(CGPoint(x: state.lengthPoints, y: 0)),
+            state.localToOverlay(CGPoint(x: 0, y: RulerState.rulerThicknessPoints)),
+            state.localToOverlay(CGPoint(x: state.lengthPoints, y: RulerState.rulerThicknessPoints))
+        ]
+        for corner in corners {
+            #expect(corner.x >= margin && corner.x <= bounds.width - margin)
+            #expect(corner.y >= margin && corner.y <= bounds.height - margin)
+        }
+    }
+
+    @Test("Length in points follows physical length and scale")
+    func lengthPoints() {
+        let state = makeState()
+        state.lengthMillimeters = 100
+        #expect(abs(state.lengthPoints - 500) < 0.001)
+    }
+
+    @Test("Length updates clamp to the allowed range")
+    func lengthClamping() {
+        let state = makeState()
+        state.updateLength(points: 1)
+        #expect(state.lengthMillimeters == RulerState.minLengthMM)
+        state.updateLength(points: 100_000)
+        #expect(state.lengthMillimeters == RulerState.maxLengthMM)
+        state.updateLength(points: 500)
+        #expect(abs(state.lengthMillimeters - 100) < 0.001)
+    }
+
+    @Test("Dragging far off-screen is pulled back inside")
+    func clampOffScreen() {
+        let state = makeState()
+        for origin in [CGPoint(x: -500, y: -500), CGPoint(x: 5000, y: 5000), CGPoint(x: -10, y: 4000)] {
+            state.origin = origin
+            state.clampOrigin(within: bounds)
+            assertInsideBounds(state)
+        }
+    }
+
+    @Test("A rotated ruler is clamped using its rotated corners")
+    func clampRotated() {
+        let state = makeState()
+        state.lengthMillimeters = 100
+        for degrees in [0.0, 45, 90, 135, 180, 270] {
+            state.angle = .degrees(degrees)
+            state.origin = CGPoint(x: -300, y: 1200)
+            state.clampOrigin(within: bounds)
+            assertInsideBounds(state)
+        }
+    }
+
+    @Test("Reset centers the ruler horizontally at 0°")
+    func reset() {
+        let state = makeState()
+        state.angle = .degrees(45)
+        state.resetPosition(for: bounds)
+        #expect(state.angle.degrees == 0)
+        #expect(!state.isSnappedToGuide)
+        let center = state.origin.x + state.lengthPoints / 2
+        #expect(abs(center - bounds.width / 2) < 1)
+        assertInsideBounds(state)
+    }
+
+    @Test("Rotation pivots around the zero end")
+    func pivot() {
+        let state = makeState()
+        state.origin = CGPoint(x: 100, y: 100)
+        state.angle = .degrees(90)
+        let end = state.localToOverlay(CGPoint(x: 50, y: 0))
+        #expect(abs(end.x - 100) < 0.001)
+        #expect(abs(end.y - 150) < 0.001)
+    }
+}
+
+struct RulerGesturesTests {
+    @Test("Pointer projection onto the ruler axis")
+    func projection() {
+        let origin = CGPoint(x: 10, y: 10)
+        #expect(abs(RulerGestures.projectedLengthPoints(from: origin, to: CGPoint(x: 110, y: 10), angle: .zero) - 100) < 0.001)
+        #expect(abs(RulerGestures.projectedLengthPoints(from: origin, to: CGPoint(x: 10, y: 60), angle: .degrees(90)) - 50) < 0.001)
+        #expect(RulerGestures.projectedLengthPoints(from: origin, to: CGPoint(x: -50, y: 10), angle: .zero) == 0)
+    }
+
+    @Test("Pointer angle is clockwise in y-down coordinates")
+    func pointerAngle() {
+        let origin = CGPoint.zero
+        #expect(abs(RulerGestures.angleRadians(from: origin, to: CGPoint(x: 0, y: 10)) - .pi / 2) < 0.0001)
+        #expect(abs(RulerGestures.angleRadians(from: origin, to: CGPoint(x: 10, y: 0))) < 0.0001)
+    }
+}

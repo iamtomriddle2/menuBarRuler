@@ -22,7 +22,7 @@ final class RulerPanelController {
             initialMetrics = DisplayMetrics(
                 pointsPerMillimeter: 110.0 / 25.4,
                 isBuiltIn: false,
-                screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+                visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
                 source: .edidFallback(reason: .noBuiltInDisplay)
             )
         }
@@ -47,7 +47,7 @@ final class RulerPanelController {
         refreshDisplayMetrics()
 
         guard let screen = metricsProvider.preferredTargetScreen() else { return }
-        let frame = screen.frame
+        let frame = screen.visibleFrame
 
         if panel == nil {
             let newPanel = RulerPanel(contentRect: frame)
@@ -79,7 +79,7 @@ final class RulerPanelController {
 
     func resetRuler() {
         refreshDisplayMetrics()
-        state.resetPosition(for: state.displayMetrics.screenFrame.size)
+        state.resetPosition(for: state.displayMetrics.visibleFrame.size)
         if !state.isVisible {
             show()
         }
@@ -89,7 +89,7 @@ final class RulerPanelController {
         guard let screen = metricsProvider.preferredTargetScreen() else { return }
         let metrics = metricsProvider.metrics(for: screen)
         state.updateDisplayMetrics(metrics)
-        panel?.setFrame(screen.frame, display: true)
+        panel?.setFrame(screen.visibleFrame, display: true)
     }
 
     /// Uses Swift Concurrency notifications (no Combine) to respond to resolution changes,

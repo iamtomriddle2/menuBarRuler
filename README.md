@@ -9,7 +9,7 @@ A macOS menu bar app that summons a dynamic on-screen ruler — moveable, resiza
 - **Moveable, resizable & rotatable** — drag the ruler body to move, drag the end resize handle to stretch/shrink, and drag the rotation grab handle (mouse 1) to pivot around the zero (`0`) end
 - **Angle snapping** — magnetically snaps near cardinal and diagonal angles (0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°); hold `Shift` while rotating for strict 15° steps
 - **Real-world accurate on built-in displays** — measurements are based on Apple's published panel specs for Apple Silicon Macs (M1–M5+ MacBook Air/Pro and 24-inch iMac), not manual calibration
-- **Built-in screen clamping & desktop warning** — clamps the ruler inside the built-in display so it cannot be dragged onto an external monitor; on desktop Macs (Mac mini, Mac Studio, Mac Pro) or clamshell mode, falls back to EDID dimensions and shows an **Uncalibrated / Approximate** warning banner
+- **Built-in screen clamping & desktop warning** — clamps the ruler inside the built-in display's visible area (below the menu bar, clear of the Dock) so it cannot be dragged onto an external monitor; on desktop Macs (Mac mini, Mac Studio, Mac Pro) or clamshell mode, falls back to EDID dimensions and shows an **Uncalibrated / Approximate** warning banner
 - **Multiple units** — centimeters (`cm`), millimeters (`mm`), and fractional inches (`in` with 1/2", 1/4", 1/8", and 1/16" tick marks)
 
 ## Requirements
@@ -53,72 +53,72 @@ The ruler is calibrated for a Mac's **built-in display** only. External monitors
 ## Project Structure
 
 ```text
-menuBarRuler/
+menuBarRuler/                              (repository root)
 ├── README.md
-├── menuBarRulerApp.swift               App entry point (MenuBarExtra window)
-├── Model/
-│   ├── MeasurementUnit.swift           cm / mm / fractional inches, tick rules & formatting
-│   └── RulerState.swift                @Observable state: origin pivot, angle, length, clamping
-├── Display/
-│   ├── DisplayMetricsProviding.swift   Protocol + DisplayMetrics / CalibrationSource models
-│   ├── MacModelSpecs.swift             Apple Silicon built-in display specs (hw.model lookup)
-│   └── SystemDisplayMetrics.swift      Aspect-aware scaling math + EDID fallback
-├── Window/
-│   ├── RulerPanel.swift                Full-screen borderless, transparent, non-activating NSPanel
-│   └── RulerPanelController.swift      Panel lifecycle, overlay view & display-change observer
-├── Views/
-│   ├── MenuContent.swift               MenuBarExtra dropdown: toggle, reset, unit, status, quit
-│   ├── RulerView.swift                 Ruler body, zero-pivot anchor, resize & rotation handles
-│   ├── TickMarksView.swift             Canvas-based tick marks & numeric labels
-│   ├── MeasurementReadout.swift        Live length & angle readout pill
-│   └── UncalibratedBanner.swift        Warning banner for desktop/clamshell/unknown displays
-└── Gestures/
-    ├── AngleSnapper.swift              Magnetic & Shift 15° angle snapping helpers
-    ├── DraggableModifier.swift         Reusable mouse-1 drag modifier in overlay space
-    └── RulerGestures.swift             Projection/angle math & optional RotateGesture modifier
+├── .gitignore
+├── menuBarRuler.xcodeproj                 Xcode project (macOS app + unit-test targets)
+├── menuBarRuler/                          App sources (folder-synced into the app target)
+│   ├── menuBarRulerApp.swift              App entry point (MenuBarExtra window)
+│   ├── Model/
+│   │   ├── MeasurementUnit.swift          cm / mm / fractional inches, tick rules & formatting
+│   │   └── RulerState.swift               @Observable state: origin pivot, angle, length, clamping
+│   ├── Display/
+│   │   ├── DisplayMetricsProviding.swift  Protocol + DisplayMetrics / CalibrationSource models
+│   │   ├── MacModelSpecs.swift            Apple Silicon built-in display specs (hw.model lookup)
+│   │   └── SystemDisplayMetrics.swift     Aspect-aware scaling math + EDID fallback
+│   ├── Window/
+│   │   ├── RulerPanel.swift               Full-screen borderless, transparent, non-activating NSPanel
+│   │   └── RulerPanelController.swift     Panel lifecycle, overlay view & display-change observer
+│   ├── Views/
+│   │   ├── MenuContent.swift              MenuBarExtra dropdown: toggle, reset, unit, status, quit
+│   │   ├── RulerView.swift                Ruler body, zero-pivot anchor, resize & rotation handles
+│   │   ├── TickMarksView.swift            Canvas-based tick marks & numeric labels
+│   │   ├── MeasurementReadout.swift       Live length & angle readout pill
+│   │   └── UncalibratedBanner.swift       Warning banner for desktop/clamshell/unknown displays
+│   └── Gestures/
+│       ├── AngleSnapper.swift             Magnetic & Shift 15° angle snapping helpers
+│       ├── DraggableModifier.swift        Reusable mouse-1 drag modifier in overlay space
+│       └── RulerGestures.swift            Projection/angle math & optional RotateGesture modifier
+└── menuBarRulerTests/                     Swift Testing unit tests
+    ├── AngleSnapperTests.swift
+    ├── MeasurementUnitTests.swift
+    ├── DisplayMetricsTests.swift          Scaling math + MacModelSpecs table checks
+    └── RulerStateTests.swift              Clamping, pivot, reset, gesture math
 ```
 
-## How to Run & Test on Your Own Mac
+## Build, Run & Test
 
-### 1. What You Need to Download
+### Requirements
 
-- **A Mac running macOS 14.0 (Sonoma) or later** (Apple Silicon recommended for calibrated built-in display accuracy).
-- **Xcode** (free):
-  - Install from the **Mac App Store** (search for *Xcode*), or download directly from [developer.apple.com/xcode](https://developer.apple.com/xcode/).
-  - **First launch:** Open Xcode and accept the license agreement. When prompted, allow Xcode to install any required macOS components / Command Line Tools.
-- **This repository / folder** (if pulling from Git, install Git via Xcode's Command Line Tools or `xcode-select --install` in Terminal).
+- A Mac running **macOS 14.0 (Sonoma)** or later (Apple Silicon recommended for calibrated built-in display accuracy)
+- **Xcode** (free from the Mac App Store). A paid Apple Developer account is **not** needed to run the app on your own Mac.
 
-> **Tip:** You do **not** need a paid Apple Developer account to build and run this app on your own Mac.
+### Run the app
 
-### 2. Setting Up the Xcode Project
+1. Open **`menuBarRuler.xcodeproj`** in Xcode (double-click it, or **File → Open…**).
+2. In the toolbar, select the **menuBarRuler** scheme and the **My Mac** destination.
+3. Press **`⌘R`**. The project is already configured for macOS 14, local signing ("Sign to Run Locally"), and `LSUIElement = YES`, so there is no Dock icon.
+4. No window appears. Look for the **ruler icon** in the menu bar (top-right), click it, and choose **Show Ruler**.
+5. Stop with **Quit menuBarRuler** in the dropdown, or **Stop** (`⌘.`) in Xcode.
 
-Because this folder currently holds the Swift source files without an `.xcodeproj`, create a macOS App project in Xcode once:
+> **Notch tip:** if the icon is missing on a notched MacBook, macOS may be hiding it behind the notch. Quit a few other menu bar apps while testing.
 
-1. Open **Xcode** → **File → New → Project…**
-2. Select **macOS → App** and click **Next**.
-3. Fill in:
-   - **Product Name:** `menuBarRuler`
-   - **Interface:** `SwiftUI`
-   - **Language:** `Swift`
-   - **Storage / Tests:** Leave defaults (optionally check **Include Tests** if you plan to add unit tests using Swift Testing).
-4. Save the project alongside (or inside) your working folder.
-5. Delete the auto-generated `ContentView.swift` and replace the auto-generated `menuBarRulerApp.swift` with the files from this folder (`menuBarRulerApp.swift`, `Model/`, `Display/`, `Window/`, `Views/`, `Gestures/`). Drag them into Xcode's Project Navigator (make sure **Copy items if needed** is unchecked if they're already inside the project folder, or checked if copying from elsewhere, and ensure your `menuBarRuler` target checkbox is ticked).
-6. Select the **menuBarRuler** project in the left sidebar → select the **menuBarRuler** target:
-   - Under **General → Minimum Deployments**, set **macOS** to **14.0**.
-   - Under **Signing & Capabilities**:
-     - Leave **Signing Certificate** as **Sign to Run Locally** (or pick your free Personal Team).
-     - **App Sandbox** can stay enabled (`sysctlbyname("hw.model")`, `CGDisplayIsBuiltin`, and `CGDisplayScreenSize` are read-only and work inside the sandbox).
-   - Under **Info** (optional, recommended for menu bar apps): add the key `Application is agent (UIElement)` (`LSUIElement`) set to **`YES`**. This hides the app from the Dock and `Cmd+Tab` switcher so it lives purely in the menu bar.
+### Run the unit tests
 
-### 3. What to Know About Xcode When Running
+Press **`⌘U`** in Xcode, or from Terminal:
 
-1. **Choose the right destination:** In Xcode's top toolbar, make sure the run destination next to the `menuBarRuler` scheme is set to **My Mac**.
-2. **Build and Run:** Press **`⌘R`** (or click the **Play** button). The first build takes a little longer while Xcode compiles dependencies; subsequent builds are fast.
-3. **Where to look after launching:** Because this is a menu bar utility (especially with `LSUIElement = YES`), **no regular app window will pop up**. Look in the **top-right macOS menu bar** for the **ruler icon**, click it, and select **Show Ruler**.
-4. **If the menu bar icon looks hidden:** On MacBooks with a camera notch, if you have many menu bar icons open, macOS may hide extra icons behind the notch. Close or quit a couple of unused menu bar items temporarily while testing.
-5. **Stopping the app:** Use **Quit menuBarRuler** from the dropdown menu, or click **Stop** (`⌘.`) in Xcode.
-6. **Quick accuracy sanity check:** Place a real ruler or credit card (85.6 mm × 53.98 mm / 3.37 in × 2.125 in) gently against your built-in display to verify scale accuracy across `cm`, `mm`, and `in`, and toggle between scaled display modes in **System Settings → Displays** to verify live recalibration.
-7. **Common first-run troubleshooting:**
-   - *Build error about duplicate `@main`:* Make sure Xcode's generated app entry file isn't still in the target alongside `menuBarRulerApp.swift`.
-   - *Minimum version error (`@Observable` / `RotateGesture`):* Confirm **Minimum Deployments → macOS** is set to **14.0** or higher.
-   - *No Swift files compiling:* Select a missing Swift file in Xcode's Project Navigator, open the right-hand **File Inspector**, and verify **Target Membership → menuBarRuler** is checked.
+```bash
+xcodebuild test -project menuBarRuler.xcodeproj -scheme menuBarRuler -destination 'platform=macOS'
+```
+
+### Real-world accuracy check
+
+1. Hold a credit card (85.6 mm × 53.98 mm / 3.37 in × 2.125 in) flat against the built-in display and compare it to the ruler in `mm`, `cm` and `in`.
+2. Change the scaled resolution in **System Settings → Displays** (and, on notched MacBooks, toggle **Scale to fit below built-in camera**) and confirm the ruler stays accurate.
+3. Confirm clicks outside the ruler pass through to the apps underneath.
+
+### Troubleshooting
+
+- *Build error about duplicate `@main`:* make sure no other app entry file is in the target alongside `menuBarRulerApp.swift`.
+- *Signing error:* select the **menuBarRuler** target → **Signing & Capabilities** and choose **Sign to Run Locally** or your free Personal Team.
+- *Nothing appears after clicking Show Ruler:* open the dropdown and check the status line; use **Reset Position & Angle** to bring the ruler back.

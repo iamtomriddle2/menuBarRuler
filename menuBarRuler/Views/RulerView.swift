@@ -12,6 +12,14 @@ struct RulerView: View {
 
     @State private var dragStartOrigin: CGPoint?
 
+    /// Difference between the ruler's angle and the pointer's angle when a rotation drag
+    /// began, so grabbing the handle off-axis doesn't make the ruler jump.
+    @State private var rotationGrabOffset: Double?
+
+    /// Difference between the ruler's length and the pointer's projected length when a
+    /// resize drag began, so grabbing the handle past the end doesn't make the ruler jump.
+    @State private var resizeGrabOffset: CGFloat?
+
     var body: some View {
         let width = state.lengthPoints
         let height = RulerState.rulerThicknessPoints
@@ -97,11 +105,18 @@ struct RulerView: View {
             )
             .draggableInOverlay(
                 onChanged: { value in
-                    let radians = RulerGestures.angleRadians(from: state.origin, to: value.location)
-                    state.updateAngle(radians: radians, forceStepSnap: RulerGestures.isShiftPressed)
+                    let pointerRadians = RulerGestures.angleRadians(from: state.origin, to: value.location)
+                    if rotationGrabOffset == nil {
+                        rotationGrabOffset = state.angle.radians - pointerRadians
+                    }
+                    state.updateAngle(
+                        radians: pointerRadians + (rotationGrabOffset ?? 0),
+                        forceStepSnap: RulerGestures.isShiftPressed
+                    )
                     state.clampOrigin(within: overlaySize)
                 },
                 onEnded: { _ in
+                    rotationGrabOffset = nil
                     state.clampOrigin(within: overlaySize)
                 }
             )
@@ -118,10 +133,14 @@ struct RulerView: View {
                         to: value.location,
                         angle: state.angle
                     )
-                    state.updateLength(points: projected)
+                    if resizeGrabOffset == nil {
+                        resizeGrabOffset = state.lengthPoints - projected
+                    }
+                    state.updateLength(points: projected + (resizeGrabOffset ?? 0))
                     state.clampOrigin(within: overlaySize)
                 },
                 onEnded: { _ in
+                    resizeGrabOffset = nil
                     state.clampOrigin(within: overlaySize)
                 }
             )
