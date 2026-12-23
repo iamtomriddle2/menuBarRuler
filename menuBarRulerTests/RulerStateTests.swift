@@ -158,6 +158,58 @@ struct RulerStateTests {
         #expect(abs(pivot.y - 200) < 0.0001)
     }
 
+    @Test("Handles stay past the far end when there is room")
+    func handlesTrailingByDefault() {
+        let state = makeState()
+        state.resetPosition(for: bounds)
+        #expect(state.handlePlacement(in: bounds) == .trailing)
+    }
+
+    @Test("Handles relocate when the ruler is against the right edge")
+    func handlesMoveAtRightEdge() {
+        let state = makeState()
+        state.lengthMillimeters = 100
+        state.origin = CGPoint(x: 5000, y: 300)
+        state.clampOrigin(within: bounds)
+        let placement = state.handlePlacement(in: bounds)
+        #expect(placement != .trailing)
+        assertHandlesOnScreen(state, placement)
+    }
+
+    @Test("Handles relocate when the ruler is in the bottom-right corner")
+    func handlesMoveInCorner() {
+        let state = makeState()
+        state.lengthMillimeters = 100
+        state.origin = CGPoint(x: 5000, y: 5000)
+        state.clampOrigin(within: bounds)
+        let placement = state.handlePlacement(in: bounds)
+        #expect(placement == .top)
+        assertHandlesOnScreen(state, placement)
+    }
+
+    @Test("Handles stay reachable for a vertical ruler against every wall")
+    func handlesReachableWhenVertical() {
+        let state = makeState()
+        state.lengthMillimeters = 100
+        state.angle = .degrees(90)
+        for origin in [CGPoint(x: -5000, y: 300), CGPoint(x: 5000, y: 300),
+                       CGPoint(x: 300, y: -5000), CGPoint(x: 300, y: 5000),
+                       CGPoint(x: 5000, y: 5000), CGPoint(x: -5000, y: -5000)] {
+            state.origin = origin
+            state.clampOrigin(within: bounds)
+            assertHandlesOnScreen(state, state.handlePlacement(in: bounds))
+        }
+    }
+
+    private func assertHandlesOnScreen(_ state: RulerState, _ placement: HandlePlacement) {
+        let centers = placement.centers(lengthPoints: state.lengthPoints, thickness: RulerState.rulerThicknessPoints)
+        for center in [centers.rotate, centers.resize] {
+            let point = state.localToOverlay(center)
+            #expect(point.x >= 12 && point.x <= bounds.width - 12)
+            #expect(point.y >= 12 && point.y <= bounds.height - 12)
+        }
+    }
+
     @Test("Rotation pivots around the zero end")
     func pivot() {
         let state = makeState()

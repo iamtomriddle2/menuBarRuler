@@ -9,6 +9,7 @@ final class RulerState {
     static let minLengthMM: Double = 30.0
     static let maxLengthMM: Double = 500.0
     static let rulerThicknessPoints: CGFloat = 68.0
+    static let handleDiameterPoints: CGFloat = 24.0
     /// Gap kept between the ruler and the usable screen edges. Zero lets the ruler sit flush
     /// against the menu bar, the Dock, and the sides of the screen.
     static let screenMarginPoints: CGFloat = 0.0
@@ -116,6 +117,23 @@ final class RulerState {
         let y = max(Self.screenMarginPoints + 40, (bounds.height - Self.rulerThicknessPoints) / 2.0)
         origin = CGPoint(x: x, y: y + pivotLocalY)
         clampOrigin(within: bounds)
+    }
+
+    /// Picks the first handle placement whose handles are both fully on-screen, preferring
+    /// the far end of the ruler, then below, above, and before the zero end.
+    func handlePlacement(in bounds: CGSize) -> HandlePlacement {
+        let inset = Self.handleDiameterPoints / 2 + 2
+        for placement in HandlePlacement.allCases {
+            let centers = placement.centers(lengthPoints: lengthPoints, thickness: Self.rulerThicknessPoints)
+            let onScreen = [centers.rotate, centers.resize]
+                .map(localToOverlay)
+                .allSatisfy { point in
+                    point.x >= inset && point.x <= bounds.width - inset &&
+                    point.y >= inset && point.y <= bounds.height - inset
+                }
+            if onScreen { return placement }
+        }
+        return .inside
     }
 
     /// Updates rotation around the zero pivot, applying magnetic or Shift-forced snapping.
