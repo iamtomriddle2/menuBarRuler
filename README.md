@@ -129,3 +129,19 @@ xcodebuild test -project menuBarRuler.xcodeproj -scheme menuBarRuler -destinatio
 - *Build error about duplicate `@main`:* make sure no other app entry file is in the target alongside `menuBarRulerApp.swift`.
 - *Signing error:* select the **menuBarRuler** target → **Signing & Capabilities** and choose **Sign to Run Locally** or your free Personal Team.
 - *Nothing appears after clicking Show Ruler:* open the dropdown and check the status line; use **Reset Position & Angle** to bring the ruler back.
+
+---
+
+<details>
+<summary><sub>Publishing to the Mac App Store (checklist)</sub></summary>
+
+1. **Join the [Apple Developer Program](https://developer.apple.com/programs/)** (paid, yearly). Needed for App Store distribution.
+2. **Make the app yours:** in the target's **Signing & Capabilities**, select your Team, and change the bundle ID from the placeholder `dev.menubarruler.menuBarRuler` to one you own. App Sandbox is already enabled (required for the Mac App Store).
+3. **Before shipping:** add an app icon, set the version/build numbers, and verify the unconfirmed newest Mac entries in `MacModelSpecs.swift` (M5 and later) against Apple's tech specs.
+4. **Create the app record** in [App Store Connect](https://appstoreconnect.apple.com): name, category, description, keywords, screenshots, support URL, privacy policy URL, and the App Privacy answers (this app collects no data).
+5. **Upload a build:** Xcode → **Product → Archive** → **Distribute App → App Store Connect**. Optionally test first with TestFlight.
+6. **Submit for review** and respond to any feedback.
+
+Resources: [App Store Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [App Store Connect Help](https://developer.apple.com/help/app-store-connect/) · [Distributing your app](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases) · Outside the App Store: [notarize and distribute directly](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+
+</details>
