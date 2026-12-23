@@ -36,15 +36,16 @@ struct RulerView: View {
                         .strokeBorder(Color.primary.opacity(0.28), lineWidth: 1)
                 )
 
-            // Crisp top measuring edge highlight
+            // Crisp measuring edge highlight along the marked edge
             Rectangle()
                 .fill(Color.accentColor.opacity(0.85))
                 .frame(height: 1.5)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: state.tickEdge == .top ? .top : .bottom)
 
             // Real-world scaled ticks & major labels
             TickMarksView(
                 unit: state.unit,
+                edge: state.tickEdge,
                 pointsPerMillimeter: state.pointsPerMillimeter,
                 lengthMillimeters: state.lengthMillimeters
             )
@@ -58,15 +59,17 @@ struct RulerView: View {
                 isSnapped: state.isSnappedToGuide
             )
             .padding(.leading, 10)
-            .padding(.bottom, 6)
+            .padding(state.tickEdge == .top ? .bottom : .top, 6)
+            // Keep the readout on the side opposite the markings.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: state.tickEdge == .top ? .bottomLeading : .topLeading)
 
             // Zero-end pivot indicator dot
             Circle()
                 .fill(Color.accentColor)
                 .frame(width: 7, height: 7)
                 .overlay(Circle().strokeBorder(.white, lineWidth: 1))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .offset(x: -3.5, y: -3.5)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: state.tickEdge == .top ? .topLeading : .bottomLeading)
+                .offset(x: -3.5, y: state.tickEdge == .top ? -3.5 : 3.5)
                 .allowsHitTesting(false)
         }
         .frame(width: width, height: height, alignment: .topLeading)
@@ -94,8 +97,8 @@ struct RulerView: View {
             handlesColumn
                 .offset(x: 28)
         }
-        .rotationEffect(state.angle, anchor: .topLeading)
-        .offset(x: state.origin.x, y: state.origin.y)
+        .rotationEffect(state.angle, anchor: state.tickEdge == .top ? .topLeading : .bottomLeading)
+        .offset(x: state.origin.x, y: state.origin.y - state.pivotLocalY)
     }
 
     /// Resize and rotation grab handles positioned at the far end of the ruler.

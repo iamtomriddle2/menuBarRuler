@@ -103,6 +103,61 @@ struct RulerStateTests {
         #expect(state.opacityLevel == 0)
     }
 
+    @Test("Horizontal ruler can sit flush against the top edge")
+    func flushTop() {
+        let state = makeState()
+        state.origin = CGPoint(x: 300, y: -200)
+        state.clampOrigin(within: bounds)
+        #expect(abs(state.origin.y) < 0.0001)
+    }
+
+    @Test("Ruler rotated 90° can sit flush against the left and right edges")
+    func flushSides() {
+        let state = makeState()
+        state.angle = .degrees(90)
+
+        state.origin = CGPoint(x: -500, y: 200)
+        state.clampOrigin(within: bounds)
+        let leftCorners = [CGPoint.zero, CGPoint(x: 0, y: RulerState.rulerThicknessPoints)].map(state.localToOverlay)
+        #expect(abs((leftCorners.map(\.x).min() ?? -1)) < 0.0001)
+
+        state.origin = CGPoint(x: 5000, y: 200)
+        state.clampOrigin(within: bounds)
+        let rightCorners = [CGPoint.zero, CGPoint(x: 0, y: RulerState.rulerThicknessPoints)].map(state.localToOverlay)
+        #expect(abs((rightCorners.map(\.x).max() ?? -1) - bounds.width) < 0.0001)
+    }
+
+    @Test("Switching the marked edge keeps the ruler body in place")
+    func tickEdgeSwitchKeepsBody() {
+        let state = makeState()
+        state.origin = CGPoint(x: 400, y: 300)
+        state.angle = .degrees(30)
+        let before = state.localToOverlay(.zero)
+
+        state.setTickEdge(.bottom, within: bounds)
+        #expect(state.tickEdge == .bottom)
+        let after = state.localToOverlay(.zero)
+        #expect(abs(before.x - after.x) < 0.0001)
+        #expect(abs(before.y - after.y) < 0.0001)
+
+        state.setTickEdge(.top, within: bounds)
+        let back = state.localToOverlay(.zero)
+        #expect(abs(before.x - back.x) < 0.0001)
+        #expect(abs(before.y - back.y) < 0.0001)
+    }
+
+    @Test("With bottom markings the zero pivot is the bottom-left corner")
+    func bottomPivot() {
+        let state = makeState()
+        state.setTickEdge(.bottom, within: bounds)
+        state.origin = CGPoint(x: 100, y: 200)
+        state.angle = .degrees(90)
+        // The pivot stays put; the body's top-left corner swings around it.
+        let pivot = state.localToOverlay(CGPoint(x: 0, y: RulerState.rulerThicknessPoints))
+        #expect(abs(pivot.x - 100) < 0.0001)
+        #expect(abs(pivot.y - 200) < 0.0001)
+    }
+
     @Test("Rotation pivots around the zero end")
     func pivot() {
         let state = makeState()

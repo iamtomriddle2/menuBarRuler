@@ -3,6 +3,7 @@ import SwiftUI
 /// Canvas-based tick mark and numeric label renderer sized to real-world dimensions.
 struct TickMarksView: View {
     let unit: MeasurementUnit
+    let edge: TickEdge
     let pointsPerMillimeter: Double
     let lengthMillimeters: Double
 
@@ -27,9 +28,14 @@ struct TickMarksView: View {
                 let tickHeight = Self.tickHeight(for: style, rulerHeight: size.height)
                 let lineWidth: CGFloat = style == .major ? 1.4 : (style == .half ? 1.1 : 0.75)
 
+                // Ticks grow away from the marked edge: downward from the top edge,
+                // upward from the bottom edge.
+                let baseY: CGFloat = edge == .top ? 0 : size.height
+                let tipY: CGFloat = edge == .top ? tickHeight : size.height - tickHeight
+
                 var path = Path()
-                path.move(to: CGPoint(x: x, y: 0))
-                path.addLine(to: CGPoint(x: x, y: tickHeight))
+                path.move(to: CGPoint(x: x, y: baseY))
+                path.addLine(to: CGPoint(x: x, y: tipY))
                 context.stroke(
                     path,
                     with: (style == .major || style == .half) ? tickColor : subtleTickColor,
@@ -43,11 +49,18 @@ struct TickMarksView: View {
                         .foregroundStyle(.primary.opacity(0.9))
 
                     // Avoid clipping the "0" label against the left edge.
-                    let anchor: UnitPoint = majorIndex == 0 ? .topLeading : .top
+                    let anchor: UnitPoint
+                    switch (edge, majorIndex == 0) {
+                    case (.top, true): anchor = .topLeading
+                    case (.top, false): anchor = .top
+                    case (.bottom, true): anchor = .bottomLeading
+                    case (.bottom, false): anchor = .bottom
+                    }
                     let labelX: CGFloat = majorIndex == 0 ? max(4, x + 2) : x
+                    let labelY: CGFloat = edge == .top ? tipY + 2 : tipY - 2
                     context.draw(
                         text,
-                        at: CGPoint(x: labelX, y: tickHeight + 2),
+                        at: CGPoint(x: labelX, y: labelY),
                         anchor: anchor
                     )
                 }

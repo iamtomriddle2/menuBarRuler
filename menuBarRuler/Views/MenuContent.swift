@@ -44,6 +44,26 @@ struct MenuContent: View {
                 .labelsHidden()
             }
 
+            // Which edge carries the markings
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Markings")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Picker("Markings", selection: Binding(
+                    get: { state.tickEdge },
+                    set: { state.setTickEdge($0, within: state.displayMetrics.visibleFrame.size) }
+                )) {
+                    ForEach(TickEdge.allCases) { edge in
+                        Text(edge.displayName).tag(edge)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+
+            Divider()
+
             // Ruler opacity: 0 (transparent) ... 10 (opaque)
             VStack(alignment: .leading, spacing: 6) {
                 HStack {

@@ -9,7 +9,9 @@ final class RulerState {
     static let minLengthMM: Double = 30.0
     static let maxLengthMM: Double = 500.0
     static let rulerThicknessPoints: CGFloat = 68.0
-    static let screenMarginPoints: CGFloat = 12.0
+    /// Gap kept between the ruler and the usable screen edges. Zero lets the ruler sit flush
+    /// against the menu bar, the Dock, and the sides of the screen.
+    static let screenMarginPoints: CGFloat = 0.0
 
     /// Allowed ruler opacity levels: 0 is fully transparent, 10 is fully opaque.
     static let opacityLevelRange: ClosedRange<Int> = 0...10
@@ -31,8 +33,17 @@ final class RulerState {
         Double(opacityLevel) / Double(Self.opacityLevelRange.upperBound)
     }
 
-    /// Position of the ruler's zero (`0`) pivot corner in overlay-local coordinates
-    /// (origin at top-left of the target screen overlay).
+    /// Which long edge carries the markings. The zero pivot sits at that edge's left end.
+    private(set) var tickEdge: TickEdge = .top
+
+    /// Vertical position of the zero pivot inside the ruler body (0 = top edge).
+    var pivotLocalY: CGFloat {
+        tickEdge == .top ? 0 : Self.rulerThicknessPoints
+    }
+
+    /// Position of the ruler's zero (`0`) pivot in overlay-local coordinates
+    /// (origin at top-left of the target screen overlay). This is the zero tick on the
+    /// marked edge: the top-left corner for top markings, the bottom-left for bottom markings.
     var origin: CGPoint = CGPoint(x: 160, y: 260)
 
     /// Clockwise rotation around `origin` (the zero end of the measuring edge).
@@ -63,16 +74,29 @@ final class RulerState {
         CGFloat(lengthMillimeters * pointsPerMillimeter)
     }
 
-    /// Converts a point in ruler-local space (where `(0, 0)` is the zero measuring corner)
-    /// into overlay-local coordinates.
+    /// Converts a point in ruler-body space (where `(0, 0)` is the body's top-left corner)
+    /// into overlay-local coordinates, rotating around the zero pivot.
     func localToOverlay(_ point: CGPoint) -> CGPoint {
         let radians = angle.radians
         let cosA = cos(radians)
         let sinA = sin(radians)
+        let dx = point.x
+        let dy = point.y - pivotLocalY
         return CGPoint(
-            x: origin.x + point.x * cosA - point.y * sinA,
-            y: origin.y + point.x * sinA + point.y * cosA
+            x: origin.x + dx * cosA - dy * sinA,
+            y: origin.y + dx * sinA + dy * cosA
         )
+    }
+
+    /// Moves the markings to another edge without moving the ruler body on screen:
+    /// the pivot relocates to the new zero tick and `origin` is recomputed to match.
+    func setTickEdge(_ edge: TickEdge, within bounds: CGSize) {
+        guard edge != tickEdge else { return }
+        let newPivotY = edge == .top ? 0 : Self.rulerThicknessPoints
+        let newOrigin = localToOverlay(CGPoint(x: 0, y: newPivotY))
+        tickEdge = edge
+        origin = newOrigin
+        clampOrigin(within: bounds)
     }
 
     /// Overlay-local position of the far end of the measuring edge.
@@ -90,7 +114,7 @@ final class RulerState {
         )
         let x = max(Self.screenMarginPoints, (bounds.width - lengthPoints) / 2.0)
         let y = max(Self.screenMarginPoints + 40, (bounds.height - Self.rulerThicknessPoints) / 2.0)
-        origin = CGPoint(x: x, y: y)
+        origin = CGPoint(x: x, y: y + pivotLocalY)
         clampOrigin(within: bounds)
     }
 
