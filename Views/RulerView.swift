@@ -1,0 +1,144 @@
+import SwiftUI
+
+/// Interactive on-screen ruler body combining tick marks, zero-pivot anchor,
+/// live readout, resize end handle, and rotation grab handle.
+///
+/// The view's frame is anchored at `.topLeading` so local `(0, 0)` (the exact zero
+/// tick along the top measuring edge) always stays pinned at `state.origin` during
+/// resizing and rotation.
+struct RulerView: View {
+    @Bindable var state: RulerState
+    let overlaySize: CGSize
+
+    @State private var dragStartOrigin: CGPoint?
+
+    var body: some View {
+        let width = state.lengthPoints
+        let height = RulerState.rulerThicknessPoints
+
+        ZStack(alignment: .bottomLeading) {
+            // Translucent ruler body
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.28), lineWidth: 1)
+                )
+
+            // Crisp top measuring edge highlight
+            Rectangle()
+                .fill(Color.accentColor.opacity(0.85))
+                .frame(height: 1.5)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+            // Real-world scaled ticks & major labels
+            TickMarksView(
+                unit: state.unit,
+                pointsPerMillimeter: state.pointsPerMillimeter,
+                lengthMillimeters: state.lengthMillimeters
+            )
+            .clipped()
+
+            // Live length and angle readout tucked inside the lower half of the ruler
+            MeasurementReadout(
+                lengthMillimeters: state.lengthMillimeters,
+                unit: state.unit,
+                angle: state.angle,
+                isSnapped: state.isSnappedToGuide
+            )
+            .padding(.leading, 10)
+            .padding(.bottom, 6)
+
+            // Zero-end pivot indicator dot
+            Circle()
+                .fill(Color.accentColor)
+                .frame(width: 7, height: 7)
+                .overlay(Circle().strokeBorder(.white, lineWidth: 1))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .offset(x: -3.5, y: -3.5)
+                .allowsHitTesting(false)
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
+        .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
+        // Body drag moves the entire ruler while clamping to the target screen.
+        .draggableInOverlay(
+            onChanged: { value in
+                if dragStartOrigin == nil {
+                    dragStartOrigin = state.origin
+                }
+                guard let start = dragStartOrigin else { return }
+                state.origin = CGPoint(
+                    x: start.x + value.translation.width,
+                    y: start.y + value.translation.height
+                )
+                state.clampOrigin(within: overlaySize)
+            },
+            onEnded: { _ in
+                dragStartOrigin = nil
+                state.clampOrigin(within: overlaySize)
+            }
+        )
+        // End handles sit in an overlay so the layout frame remains strictly `(width, height)`.
+        .overlay(alignment: .trailing) {
+            handlesColumn
+                .offset(x: 28)
+        }
+        .rotationEffect(state.angle, anchor: .topLeading)
+        .offset(x: state.origin.x, y: state.origin.y)
+    }
+
+    /// Resize and rotation grab handles positioned at the far end of the ruler.
+    private var handlesColumn: some View {
+        VStack(spacing: 6) {
+            // Rotation grab handle: pivots around `state.origin` (the zero end).
+            handleButton(
+                systemImage: "arrow.triangle.2.circlepath",
+                helpText: "Drag to rotate around zero end (hold Shift for 15° steps)"
+            )
+            .draggableInOverlay(
+                onChanged: { value in
+                    let radians = RulerGestures.angleRadians(from: state.origin, to: value.location)
+                    state.updateAngle(radians: radians, forceStepSnap: RulerGestures.isShiftPressed)
+                    state.clampOrigin(within: overlaySize)
+                },
+                onEnded: { _ in
+                    state.clampOrigin(within: overlaySize)
+                }
+            )
+
+            // Resize end handle: stretches or shrinks the ruler along its current axis.
+            handleButton(
+                systemImage: "arrow.left.and.right",
+                helpText: "Drag to resize ruler length"
+            )
+            .draggableInOverlay(
+                onChanged: { value in
+                    let projected = RulerGestures.projectedLengthPoints(
+                        from: state.origin,
+                        to: value.location,
+                        angle: state.angle
+                    )
+                    state.updateLength(points: projected)
+                    state.clampOrigin(within: overlaySize)
+                },
+                onEnded: { _ in
+                    state.clampOrigin(within: overlaySize)
+                }
+            )
+        }
+    }
+
+    private func handleButton(systemImage: String, helpText: String) -> some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.primary)
+            .frame(width: 24, height: 24)
+            .background(.regularMaterial, in: Circle())
+            .overlay(
+                Circle()
+                    .strokeBorder(Color.primary.opacity(0.25), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+            .help(helpText)
+    }
+}

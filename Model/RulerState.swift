@@ -1,0 +1,144 @@
+import Foundation
+import SwiftUI
+
+/// Observable model holding all live state for the on-screen ruler.
+@Observable
+@MainActor
+final class RulerState {
+    static let defaultLengthMM: Double = 150.0
+    static let minLengthMM: Double = 30.0
+    static let maxLengthMM: Double = 500.0
+    static let rulerThicknessPoints: CGFloat = 68.0
+    static let screenMarginPoints: CGFloat = 12.0
+
+    var isVisible: Bool = false
+    var unit: MeasurementUnit = .centimeters
+
+    /// Position of the ruler's zero (`0`) pivot corner in overlay-local coordinates
+    /// (origin at top-left of the target screen overlay).
+    var origin: CGPoint = CGPoint(x: 160, y: 260)
+
+    /// Clockwise rotation around `origin` (the zero end of the measuring edge).
+    var angle: Angle = .zero
+
+    /// Physical length of the ruler along its measuring edge in millimeters.
+    var lengthMillimeters: Double = RulerState.defaultLengthMM
+
+    /// Indicates whether the current angle is magnetically snapped to a guide angle.
+    var isSnappedToGuide: Bool = false
+
+    /// Allows temporarily dismissing the uncalibrated banner for the current session.
+    var isBannerDismissed: Bool = false
+
+    /// Current target screen's physical metrics and calibration metadata.
+    var displayMetrics: DisplayMetrics
+
+    init(displayMetrics: DisplayMetrics) {
+        self.displayMetrics = displayMetrics
+    }
+
+    var pointsPerMillimeter: Double {
+        displayMetrics.pointsPerMillimeter
+    }
+
+    /// Rendered length of the ruler in AppKit/SwiftUI points on the current display.
+    var lengthPoints: CGFloat {
+        CGFloat(lengthMillimeters * pointsPerMillimeter)
+    }
+
+    /// Converts a point in ruler-local space (where `(0, 0)` is the zero measuring corner)
+    /// into overlay-local coordinates.
+    func localToOverlay(_ point: CGPoint) -> CGPoint {
+        let radians = angle.radians
+        let cosA = cos(radians)
+        let sinA = sin(radians)
+        return CGPoint(
+            x: origin.x + point.x * cosA - point.y * sinA,
+            y: origin.y + point.x * sinA + point.y * cosA
+        )
+    }
+
+    /// Overlay-local position of the far end of the measuring edge.
+    var endPoint: CGPoint {
+        localToOverlay(CGPoint(x: lengthPoints, y: 0))
+    }
+
+    /// Centers the ruler horizontally at 0° within the given overlay size.
+    func resetPosition(for bounds: CGSize) {
+        angle = .zero
+        isSnappedToGuide = false
+        lengthMillimeters = min(
+            Self.defaultLengthMM,
+            max(Self.minLengthMM, Double(max(0, bounds.width - 120)) / pointsPerMillimeter)
+        )
+        let x = max(Self.screenMarginPoints, (bounds.width - lengthPoints) / 2.0)
+        let y = max(Self.screenMarginPoints + 40, (bounds.height - Self.rulerThicknessPoints) / 2.0)
+        origin = CGPoint(x: x, y: y)
+        clampOrigin(within: bounds)
+    }
+
+    /// Updates rotation around the zero pivot, applying magnetic or Shift-forced snapping.
+    func updateAngle(radians: Double, forceStepSnap: Bool) {
+        let snapped = AngleSnapper.snappedAngle(fromRadians: radians, forceStepSnap: forceStepSnap)
+        angle = snapped.angle
+        isSnappedToGuide = snapped.didSnap
+    }
+
+    /// Updates ruler length from a point distance measured along the ruler axis.
+    func updateLength(points: CGFloat) {
+        let proposedMM = Double(points) / pointsPerMillimeter
+        lengthMillimeters = min(Self.maxLengthMM, max(Self.minLengthMM, proposedMM))
+    }
+
+    /// Clamps `origin` so the ruler stays on the target screen and cannot be dragged
+    /// onto an external monitor.
+    func clampOrigin(within bounds: CGSize) {
+        guard bounds.width > 0, bounds.height > 0 else { return }
+
+        let margin = Self.screenMarginPoints
+        let corners = [
+            localToOverlay(CGPoint(x: 0, y: 0)),
+            localToOverlay(CGPoint(x: lengthPoints, y: 0)),
+            localToOverlay(CGPoint(x: 0, y: Self.rulerThicknessPoints)),
+            localToOverlay(CGPoint(x: lengthPoints, y: Self.rulerThicknessPoints))
+        ]
+
+        let minX = corners.map(\.x).min() ?? origin.x
+        let maxX = corners.map(\.x).max() ?? origin.x
+        let minY = corners.map(\.y).min() ?? origin.y
+        let maxY = corners.map(\.y).max() ?? origin.y
+
+        var deltaX: CGFloat = 0
+        var deltaY: CGFloat = 0
+
+        if (maxX - minX) <= (bounds.width - 2 * margin) {
+            if minX < margin { deltaX = margin - minX }
+            else if maxX > bounds.width - margin { deltaX = (bounds.width - margin) - maxX }
+        } else {
+            // If a long rotated ruler exceeds the screen width, keep the zero pivot inside bounds.
+            let clampedX = min(max(origin.x, margin), bounds.width - margin)
+            deltaX = clampedX - origin.x
+        }
+
+        if (maxY - minY) <= (bounds.height - 2 * margin) {
+            if minY < margin { deltaY = margin - minY }
+            else if maxY > bounds.height - margin { deltaY = (bounds.height - margin) - maxY }
+        } else {
+            let clampedY = min(max(origin.y, margin), bounds.height - margin)
+            deltaY = clampedY - origin.y
+        }
+
+        origin = CGPoint(x: origin.x + deltaX, y: origin.y + deltaY)
+    }
+
+    /// Replaces display metrics (for example after changing scaling mode or monitors)
+    /// and keeps the ruler inside the updated screen bounds.
+    func updateDisplayMetrics(_ metrics: DisplayMetrics) {
+        let previousCalibrated = displayMetrics.isCalibrated
+        displayMetrics = metrics
+        if metrics.isCalibrated != previousCalibrated {
+            isBannerDismissed = false
+        }
+        clampOrigin(within: metrics.screenFrame.size)
+    }
+}
