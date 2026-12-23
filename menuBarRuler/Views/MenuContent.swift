@@ -44,6 +44,35 @@ struct MenuContent: View {
                 .labelsHidden()
             }
 
+            // Ruler opacity: 0 (transparent) ... 10 (opaque)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Opacity")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(state.opacityLevel)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+
+                Slider(
+                    value: Binding(
+                        get: { Double(state.opacityLevel) },
+                        set: { state.opacityLevel = Int($0.rounded()) }
+                    ),
+                    in: Double(RulerState.opacityLevelRange.lowerBound)...Double(RulerState.opacityLevelRange.upperBound),
+                    step: 1
+                ) {
+                    Text("Opacity")
+                } minimumValueLabel: {
+                    Text("0").font(.caption2)
+                } maximumValueLabel: {
+                    Text("10").font(.caption2)
+                }
+                .labelsHidden()
+            }
+
             Divider()
 
             // Calibration status summary

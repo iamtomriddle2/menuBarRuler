@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Interactive on-screen ruler body combining tick marks, zero-pivot anchor,
@@ -25,9 +26,11 @@ struct RulerView: View {
         let height = RulerState.rulerThicknessPoints
 
         ZStack(alignment: .bottomLeading) {
-            // Translucent ruler body
+            // Ruler body; its fill opacity follows the user's 0...10 opacity setting.
+            // The outline, ticks, labels and handles stay visible at every level so the
+            // ruler remains usable even when the body is fully transparent.
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(.ultraThinMaterial)
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(state.bodyOpacity))
                 .overlay(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .strokeBorder(Color.primary.opacity(0.28), lineWidth: 1)

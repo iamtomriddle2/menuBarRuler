@@ -11,8 +11,25 @@ final class RulerState {
     static let rulerThicknessPoints: CGFloat = 68.0
     static let screenMarginPoints: CGFloat = 12.0
 
+    /// Allowed ruler opacity levels: 0 is fully transparent, 10 is fully opaque.
+    static let opacityLevelRange: ClosedRange<Int> = 0...10
+    static let defaultOpacityLevel: Int = 7
+
     var isVisible: Bool = false
     var unit: MeasurementUnit = .centimeters
+
+    /// User-adjustable ruler body opacity on a 0...10 scale (10 = opaque).
+    var opacityLevel: Int = RulerState.defaultOpacityLevel {
+        didSet {
+            let clamped = min(max(opacityLevel, Self.opacityLevelRange.lowerBound), Self.opacityLevelRange.upperBound)
+            if clamped != opacityLevel { opacityLevel = clamped }
+        }
+    }
+
+    /// Opacity of the ruler body fill as a 0.0...1.0 value.
+    var bodyOpacity: Double {
+        Double(opacityLevel) / Double(Self.opacityLevelRange.upperBound)
+    }
 
     /// Position of the ruler's zero (`0`) pivot corner in overlay-local coordinates
     /// (origin at top-left of the target screen overlay).

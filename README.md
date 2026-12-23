@@ -10,6 +10,7 @@ A macOS menu bar app that summons a dynamic on-screen ruler — moveable, resiza
 - **Angle snapping** — magnetically snaps near cardinal and diagonal angles (0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°); hold `Shift` while rotating for strict 15° steps
 - **Real-world accurate on built-in displays** — measurements are based on Apple's published panel specs for Apple Silicon Macs (M1–M5+ MacBook Air/Pro and 24-inch iMac), not manual calibration
 - **Built-in screen clamping & desktop warning** — clamps the ruler inside the built-in display's visible area (below the menu bar, clear of the Dock) so it cannot be dragged onto an external monitor; on desktop Macs (Mac mini, Mac Studio, Mac Pro) or clamshell mode, falls back to EDID dimensions and shows an **Uncalibrated / Approximate** warning banner
+- **Adjustable opacity** — a 0–10 slider in the menu bar dropdown sets how see-through the ruler body is (0 = transparent, 10 = opaque)
 - **Multiple units** — centimeters (`cm`), millimeters (`mm`), and fractional inches (`in` with 1/2", 1/4", 1/8", and 1/16" tick marks)
 
 ## Requirements
@@ -46,6 +47,7 @@ The ruler is calibrated for a Mac's **built-in display** only. External monitors
 | **Snap angle** | Automatically snaps within 3.5° of 0°, 45°, 90°, etc.; hold `Shift` for strict 15° steps |
 | **Resize length** | Drag the **resize handle** (`↔`) at the far end (mouse 1) |
 | **Switch units** | Menu bar dropdown → **CM** / **MM** / **IN** |
+| **Change opacity** | Menu bar dropdown → **Opacity** slider (0–10) |
 | **Reset position & angle** | Menu bar dropdown → **Reset Position & Angle** |
 
 *(A `TrackpadRotateModifier` using SwiftUI's `RotateGesture` is also scaffolded in `Gestures/RulerGestures.swift` for future testing.)*

@@ -82,6 +82,27 @@ struct RulerStateTests {
         assertInsideBounds(state)
     }
 
+    @Test("Opacity level maps 0...10 onto 0.0...1.0")
+    func opacityMapping() {
+        let state = makeState()
+        #expect(state.opacityLevel == RulerState.defaultOpacityLevel)
+        state.opacityLevel = 0
+        #expect(state.bodyOpacity == 0)
+        state.opacityLevel = 5
+        #expect(abs(state.bodyOpacity - 0.5) < 0.0001)
+        state.opacityLevel = 10
+        #expect(state.bodyOpacity == 1)
+    }
+
+    @Test("Opacity level is clamped to 0...10")
+    func opacityClamping() {
+        let state = makeState()
+        state.opacityLevel = 42
+        #expect(state.opacityLevel == 10)
+        state.opacityLevel = -3
+        #expect(state.opacityLevel == 0)
+    }
+
     @Test("Rotation pivots around the zero end")
     func pivot() {
         let state = makeState()
