@@ -30,4 +30,4 @@ No. See the [privacy policy](privacy).
 
 ## Contact
 
-Need help or found a bug? Email **[YOUR CONTACT EMAIL]**.
+Need help or found a bug? Email **gleam.bride-6@icloud.com**.

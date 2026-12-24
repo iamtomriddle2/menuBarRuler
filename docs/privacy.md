@@ -38,4 +38,4 @@ If this policy changes, the updated version will be posted on this page with a n
 
 ## Contact
 
-Questions about this policy: **[YOUR CONTACT EMAIL]**
+Questions about this policy: **gleam.bride-6@icloud.com**
