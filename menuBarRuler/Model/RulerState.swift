@@ -10,6 +10,8 @@ final class RulerState {
     static let maxLengthMM: Double = 500.0
     static let rulerThicknessPoints: CGFloat = 68.0
     static let handleDiameterPoints: CGFloat = 24.0
+    static let bannerTopOffset: CGFloat = 44.0
+    static let bannerRegionSize = CGSize(width: 640, height: 70)
     /// Gap kept between the ruler and the usable screen edges. Zero lets the ruler sit flush
     /// against the menu bar, the Dock, and the sides of the screen.
     static let screenMarginPoints: CGFloat = 0.0
@@ -116,7 +118,7 @@ final class RulerState {
         let x = max(Self.screenMarginPoints, (bounds.width - lengthPoints) / 2.0)
         let y = max(Self.screenMarginPoints + 40, (bounds.height - Self.rulerThicknessPoints) / 2.0)
         origin = CGPoint(x: x, y: y + pivotLocalY)
-        clampOrigin(within: bounds)
+        constrainToBounds(bounds)
     }
 
     /// Picks the first handle placement whose handles are both fully on-screen, preferring
@@ -143,10 +145,79 @@ final class RulerState {
         isSnappedToGuide = snapped.didSnap
     }
 
-    /// Updates ruler length from a point distance measured along the ruler axis.
-    func updateLength(points: CGFloat) {
+    /// Longest ruler (in points) that still fits entirely inside `bounds` at `angle`.
+    /// Keeping the whole body on-screen guarantees the handles always have a reachable spot.
+    static func maxLengthPoints(atAngle angle: Angle, within bounds: CGSize) -> CGFloat {
+        let radians = angle.radians
+        let cosA = abs(cos(radians))
+        let sinA = abs(sin(radians))
+        let availableWidth = bounds.width - 2 * screenMarginPoints
+        let availableHeight = bounds.height - 2 * screenMarginPoints
+        var limit = CGFloat.greatestFiniteMagnitude
+        if cosA > 1e-9 {
+            limit = min(limit, (availableWidth - rulerThicknessPoints * sinA) / cosA)
+        }
+        if sinA > 1e-9 {
+            limit = min(limit, (availableHeight - rulerThicknessPoints * cosA) / sinA)
+        }
+        return max(0, limit)
+    }
+
+    /// Updates ruler length from a point distance measured along the ruler axis, never letting
+    /// the ruler grow past the screen.
+    func updateLength(points: CGFloat, within bounds: CGSize) {
         let proposedMM = Double(points) / pointsPerMillimeter
-        lengthMillimeters = min(Self.maxLengthMM, max(Self.minLengthMM, proposedMM))
+        let fitMM = Double(Self.maxLengthPoints(atAngle: angle, within: bounds)) / pointsPerMillimeter
+        lengthMillimeters = max(Self.minLengthMM, min(Self.maxLengthMM, fitMM, proposedMM))
+    }
+
+    /// Shortens the ruler if it no longer fits the screen at its current angle (for example
+    /// after rotating a long ruler), then clamps its position onto the screen.
+    func constrainToBounds(_ bounds: CGSize) {
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        let fitMM = Double(Self.maxLengthPoints(atAngle: angle, within: bounds)) / pointsPerMillimeter
+        if lengthMillimeters > fitMM {
+            lengthMillimeters = max(Self.minLengthMM, fitMM)
+        }
+        clampOrigin(within: bounds)
+    }
+
+    /// Whether a point (overlay coordinates) is over something the user can interact with:
+    /// the ruler body, a handle, or the warning banner. Everywhere else, clicks should pass
+    /// through to the apps underneath.
+    func isInteractive(at point: CGPoint, in bounds: CGSize) -> Bool {
+        // Ruler body: undo the rotation around the pivot and test against the unrotated rectangle.
+        let radians = angle.radians
+        let dx = point.x - origin.x
+        let dy = point.y - origin.y
+        let localX = dx * cos(radians) + dy * sin(radians)
+        let localY = -dx * sin(radians) + dy * cos(radians) + pivotLocalY
+        if localX >= 0, localX <= lengthPoints, localY >= 0, localY <= Self.rulerThicknessPoints {
+            return true
+        }
+
+        // Handles
+        let centers = handlePlacement(in: bounds)
+            .centers(lengthPoints: lengthPoints, thickness: Self.rulerThicknessPoints)
+        let hitRadius = Self.handleDiameterPoints / 2 + 4
+        for center in [centers.rotate, centers.resize] {
+            let overlayPoint = localToOverlay(center)
+            if hypot(overlayPoint.x - point.x, overlayPoint.y - point.y) <= hitRadius {
+                return true
+            }
+        }
+
+        // Warning banner (approximate region while it is showing)
+        if !displayMetrics.isCalibrated && !isBannerDismissed {
+            let region = CGRect(
+                x: (bounds.width - Self.bannerRegionSize.width) / 2,
+                y: Self.bannerTopOffset,
+                width: Self.bannerRegionSize.width,
+                height: Self.bannerRegionSize.height
+            )
+            if region.contains(point) { return true }
+        }
+        return false
     }
 
     /// Clamps `origin` so the ruler stays on the target screen and cannot be dragged
@@ -198,6 +269,6 @@ final class RulerState {
         if metrics.isCalibrated != previousCalibrated {
             isBannerDismissed = false
         }
-        clampOrigin(within: metrics.visibleFrame.size)
+        constrainToBounds(metrics.visibleFrame.size)
     }
 }

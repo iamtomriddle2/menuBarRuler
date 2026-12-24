@@ -40,11 +40,12 @@ struct RulerStateTests {
     @Test("Length updates clamp to the allowed range")
     func lengthClamping() {
         let state = makeState()
-        state.updateLength(points: 1)
+        state.updateLength(points: 1, within: bounds)
         #expect(state.lengthMillimeters == RulerState.minLengthMM)
-        state.updateLength(points: 100_000)
-        #expect(state.lengthMillimeters == RulerState.maxLengthMM)
-        state.updateLength(points: 500)
+        // Capped by the screen: a horizontal ruler can be at most one screen-width long.
+        state.updateLength(points: 100_000, within: bounds)
+        #expect(abs(state.lengthPoints - bounds.width) < 0.001)
+        state.updateLength(points: 500, within: bounds)
         #expect(abs(state.lengthMillimeters - 100) < 0.001)
     }
 
@@ -208,6 +209,70 @@ struct RulerStateTests {
             #expect(point.x >= 12 && point.x <= bounds.width - 12)
             #expect(point.y >= 12 && point.y <= bounds.height - 12)
         }
+    }
+
+    @Test("A long ruler is shortened to fit when rotated to vertical")
+    func rotationShortensToFit() {
+        let state = makeState()
+        state.updateLength(points: 100_000, within: bounds)
+        state.angle = .degrees(90)
+        state.constrainToBounds(bounds)
+        #expect(state.lengthPoints <= bounds.height + 0.001)
+        assertInsideBounds(state)
+    }
+
+    @Test("At any angle, position and length the ruler fits and its handles stay reachable")
+    func sweepReachability() {
+        let state = makeState()
+        let origins: [CGPoint] = [
+            CGPoint(x: -5000, y: -5000), CGPoint(x: 5000, y: -5000),
+            CGPoint(x: -5000, y: 5000), CGPoint(x: 5000, y: 5000),
+            CGPoint(x: 700, y: 450), CGPoint(x: -5000, y: 450), CGPoint(x: 5000, y: 450),
+            CGPoint(x: 700, y: -5000), CGPoint(x: 700, y: 5000)
+        ]
+        for edge in TickEdge.allCases {
+            state.setTickEdge(edge, within: bounds)
+            for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
+                for lengthMM in [50.0, 150.0, 300.0, 500.0] {
+                    for origin in origins {
+                        state.angle = .degrees(degrees)
+                        state.lengthMillimeters = lengthMM
+                        state.origin = origin
+                        state.constrainToBounds(bounds)
+                        assertInsideBounds(state)
+                        assertHandlesOnScreen(state, state.handlePlacement(in: bounds))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test("Only the ruler, its handles and the banner capture the mouse")
+    func interactiveRegions() {
+        let state = makeState()
+        state.resetPosition(for: bounds)
+        let bodyPoint = CGPoint(x: state.origin.x + 40, y: state.origin.y + 30)
+        #expect(state.isInteractive(at: bodyPoint, in: bounds))
+
+        let rotate = state.localToOverlay(state.handlePlacement(in: bounds)
+            .centers(lengthPoints: state.lengthPoints, thickness: RulerState.rulerThicknessPoints).rotate)
+        #expect(state.isInteractive(at: rotate, in: bounds))
+
+        // Well away from the ruler (and below the banner area): clicks must pass through.
+        #expect(!state.isInteractive(at: CGPoint(x: 100, y: bounds.height - 40), in: bounds))
+        #expect(!state.isInteractive(at: CGPoint(x: bodyPoint.x, y: state.origin.y + RulerState.rulerThicknessPoints + 80), in: bounds))
+    }
+
+    @Test("Hit testing follows a rotated ruler")
+    func interactiveRegionsRotated() {
+        let state = makeState()
+        state.origin = CGPoint(x: 600, y: 200)
+        state.angle = .degrees(90)
+        state.lengthMillimeters = 100
+        // Rotated 90° clockwise, the body runs downward and its thickness extends to the left.
+        #expect(state.isInteractive(at: CGPoint(x: 580, y: 400), in: bounds))
+        #expect(!state.isInteractive(at: CGPoint(x: 680, y: 400), in: bounds))
+        #expect(!state.isInteractive(at: CGPoint(x: 400, y: 200 - 5), in: bounds))
     }
 
     @Test("Rotation pivots around the zero end")

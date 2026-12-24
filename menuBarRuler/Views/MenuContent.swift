@@ -18,8 +18,6 @@ struct MenuContent: View {
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.blue)
 
             Button {
                 controller.resetRuler()

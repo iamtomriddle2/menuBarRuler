@@ -5,11 +5,12 @@ A macOS menu bar app that summons a dynamic on-screen ruler — moveable, resiza
 ## Features
 
 - **Lives in the menu bar** — toggle the ruler, reset position/angle, pick a unit, check calibration status, or quit from the dropdown
-- **Full-screen click-through overlay** — floats transparently over the target display while letting clicks outside the ruler, handles, and warning banner pass through to apps underneath
+- **Click-through overlay** — floats transparently over the target display; the mouse is only captured while the pointer is over the ruler, its handles, or the warning banner, so you can keep using the windows and tabs underneath
 - **Moveable, resizable & rotatable** — drag the ruler body to move, drag the end resize handle to stretch/shrink, and drag the rotation grab handle (mouse 1) to pivot around the zero (`0`) end
 - **Angle snapping** — magnetically snaps near cardinal and diagonal angles (0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°); hold `Shift` while rotating for strict 15° steps
 - **Real-world accurate on built-in displays** — measurements are based on Apple's published panel specs for Apple Silicon Macs (M1–M5+ MacBook Air/Pro and 24-inch iMac), not manual calibration
 - **Built-in screen clamping & desktop warning** — clamps the ruler inside the built-in display's visible area (below the menu bar, clear of the Dock) so it cannot be dragged onto an external monitor; on desktop Macs (Mac mini, Mac Studio, Mac Pro) or clamshell mode, falls back to EDID dimensions and shows an **Uncalibrated / Approximate** warning banner
+- **Always fits the screen** — the ruler can't be extended past the screen edge, and it shortens automatically if rotating it would push it off-screen
 - **Handles always reachable** — the rotate and resize handles normally sit past the far end of the ruler, and move to the bottom, top, or zero end whenever the ruler is pushed against a screen edge
 - **Markings on top or bottom** — choose which long edge of the ruler carries the tick marks; the zero pivot follows the marked edge
 - **Adjustable opacity** — a 0–10 slider in the menu bar dropdown sets how see-through the ruler body is (0 = transparent, 10 = opaque)

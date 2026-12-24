@@ -43,12 +43,6 @@ struct RulerView: View {
                         .strokeBorder(Color.primary.opacity(0.28), lineWidth: 1)
                 )
 
-            // Crisp measuring edge highlight along the marked edge
-            Rectangle()
-                .fill(Color.accentColor.opacity(0.85))
-                .frame(height: 1.5)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: state.tickEdge == .top ? .top : .bottom)
-
             // Real-world scaled ticks & major labels
             TickMarksView(
                 unit: state.unit,
@@ -93,12 +87,12 @@ struct RulerView: View {
                     x: start.x + value.translation.width,
                     y: start.y + value.translation.height
                 )
-                state.clampOrigin(within: overlaySize)
+                state.constrainToBounds(overlaySize)
             },
             onEnded: { _ in
                 dragStartOrigin = nil
                 endInteraction()
-                state.clampOrigin(within: overlaySize)
+                state.constrainToBounds(overlaySize)
             }
         )
         // Handles sit in an overlay so the layout frame remains strictly `(width, height)`.
@@ -160,12 +154,12 @@ struct RulerView: View {
                     radians: pointerRadians + (rotationGrabOffset ?? 0),
                     forceStepSnap: RulerGestures.isShiftPressed
                 )
-                state.clampOrigin(within: overlaySize)
+                state.constrainToBounds(overlaySize)
             },
             onEnded: { _ in
                 rotationGrabOffset = nil
                 endInteraction()
-                state.clampOrigin(within: overlaySize)
+                state.constrainToBounds(overlaySize)
             }
         )
     }
@@ -188,13 +182,13 @@ struct RulerView: View {
                 if resizeGrabOffset == nil {
                     resizeGrabOffset = state.lengthPoints - projected
                 }
-                state.updateLength(points: projected + (resizeGrabOffset ?? 0))
-                state.clampOrigin(within: overlaySize)
+                state.updateLength(points: projected + (resizeGrabOffset ?? 0), within: overlaySize)
+                state.constrainToBounds(overlaySize)
             },
             onEnded: { _ in
                 resizeGrabOffset = nil
                 endInteraction()
-                state.clampOrigin(within: overlaySize)
+                state.constrainToBounds(overlaySize)
             }
         )
     }
