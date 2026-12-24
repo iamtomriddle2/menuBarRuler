@@ -61,6 +61,8 @@ The ruler is calibrated for a Mac's **built-in display** only. External monitors
 menuBarRuler/                              (repository root)
 ├── README.md
 ├── .gitignore
+├── .github/workflows/ci.yml               CI: builds and runs the unit tests on every push / pull request
+├── docs/                                  Privacy policy + support page (publish with GitHub Pages from /docs)
 ├── menuBarRuler.xcodeproj                 Xcode project (macOS app + unit-test targets)
 ├── menuBarRuler/                          App sources (folder-synced into the app target)
 │   ├── menuBarRulerApp.swift              App entry point (MenuBarExtra window)
@@ -136,11 +138,30 @@ xcodebuild test -project menuBarRuler.xcodeproj -scheme menuBarRuler -destinatio
 
 1. **Join the [Apple Developer Program](https://developer.apple.com/programs/)** (paid, yearly). Needed for App Store distribution.
 2. **Make the app yours:** in the target's **Signing & Capabilities**, select your Team, and change the bundle ID from the placeholder `dev.menubarruler.menuBarRuler` to one you own. App Sandbox is already enabled (required for the Mac App Store).
-3. **Before shipping:** add an app icon, set the version/build numbers, and verify the unconfirmed newest Mac entries in `MacModelSpecs.swift` (M5 and later) against Apple's tech specs.
-4. **Create the app record** in [App Store Connect](https://appstoreconnect.apple.com): name, category, description, keywords, screenshots, support URL, privacy policy URL, and the App Privacy answers (this app collects no data).
-5. **Upload a build:** Xcode → **Product → Archive** → **Distribute App → App Store Connect**. Optionally test first with TestFlight.
-6. **Submit for review** and respond to any feedback.
+3. **Before shipping:** replace the placeholder app icon in `menuBarRuler/Assets.xcassets`, set the version/build numbers, and verify the unconfirmed newest Mac entries in `MacModelSpecs.swift` (M5 and later) against Apple's tech specs.
+4. **Host the policy and support pages:** `docs/privacy.md` and `docs/index.md` are ready; replace `[YOUR CONTACT EMAIL]` in both, then turn on GitHub Pages (repo **Settings → Pages → Deploy from a branch → `main` / `/docs`**) and use those URLs as the privacy policy and support URLs.
+5. **Create the app record** in [App Store Connect](https://appstoreconnect.apple.com): name, category, description, keywords, screenshots, support URL, privacy policy URL, and the App Privacy answers (this app collects no data).
+6. **Upload a build:** Xcode → **Product → Archive** → **Distribute App → App Store Connect**. Optionally test first with TestFlight.
+7. **Submit for review** and respond to any feedback. In the review notes, say that this is a menu bar app with no window: the ruler icon appears in the menu bar and **Show Ruler** displays the ruler.
 
 Resources: [App Store Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [App Store Connect Help](https://developer.apple.com/help/app-store-connect/) · [Distributing your app](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases) · Outside the App Store: [notarize and distribute directly](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+
+</details>
+
+<details>
+<summary><sub>Release smoke-test checklist (run before every release)</sub></summary>
+
+1. `⌘U` (or CI) passes, then **Product → Archive** succeeds.
+2. Launch: menu bar icon appears, no Dock icon, no window.
+3. **Show Ruler** / **Hide Ruler** work; **Reset Position & Angle** recenters the ruler.
+4. Drag the ruler; it stops flush against the menu bar and every screen edge.
+5. Rotate with the handle (also with `Shift`) and snap near 0°, 45°, 90°; extend/shorten with the pinch handle; the ruler never leaves the screen.
+6. Click windows and tabs outside the ruler; clicks pass through. The ruler itself still drags.
+7. Switch **cm / mm / in**, move the markings **Top / Bottom**, and move the **Opacity** slider from 0 to 10.
+8. Hold a credit card (85.6 × 53.98 mm) to the built-in display and compare, then change the scaled resolution (and the notch-avoiding mode) and compare again.
+9. Connect an external display, and close the lid (clamshell): the **Uncalibrated** banner appears and the ruler stays usable.
+10. VoiceOver: the ruler reads as "Ruler" with its length and rotation, and the rotate and length handles adjust with swipe up/down.
+11. **Quit menuBarRuler** exits cleanly.
+12. Tag the release (`git tag v1.0.0 && git push --tags`) so you can roll back to it.
 
 </details>
