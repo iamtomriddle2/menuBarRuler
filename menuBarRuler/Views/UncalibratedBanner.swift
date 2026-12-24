@@ -28,6 +28,7 @@ struct UncalibratedBanner: View {
             }
             .buttonStyle(.plain)
             .help("Dismiss for this session")
+            .accessibilityLabel("Dismiss warning")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)

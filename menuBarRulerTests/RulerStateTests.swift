@@ -183,6 +183,50 @@ struct RulerStateTests {
         }
     }
 
+    // MARK: - Step adjustments (VoiceOver)
+
+    @Test("Angle steps move in 15° increments in both directions")
+    func angleSteps() {
+        let state = makeState()
+        state.stepAngle(byDegrees: 15, within: bounds)
+        #expect(abs(state.angle.degrees - 15) < 0.0001)
+        state.stepAngle(byDegrees: 15, within: bounds)
+        #expect(abs(state.angle.degrees - 30) < 0.0001)
+        state.stepAngle(byDegrees: -45, within: bounds)
+        #expect(abs(AngleSnapper.displayDegrees(for: state.angle) - (-15)) < 0.0001)
+    }
+
+    @Test("Length steps add and remove millimeters, within limits")
+    func lengthSteps() {
+        let state = makeState()
+        state.lengthMillimeters = 100
+        state.stepLength(byMillimeters: 10, within: bounds)
+        #expect(abs(state.lengthMillimeters - 110) < 0.0001)
+        state.stepLength(byMillimeters: -200, within: bounds)
+        #expect(state.lengthMillimeters == RulerState.minLengthMM)
+        state.stepLength(byMillimeters: 10_000, within: bounds)
+        #expect(abs(state.lengthPoints - bounds.width) < 0.001)
+    }
+
+    @Test("Nudging moves the ruler but keeps it on screen")
+    func nudging() {
+        let state = makeState()
+        state.origin = CGPoint(x: 700, y: 450)
+        state.nudge(dx: 20, dy: -20, within: bounds)
+        #expect(state.origin == CGPoint(x: 720, y: 430))
+        state.nudge(dx: 0, dy: -10_000, within: bounds)
+        #expect(abs(extent(of: state).minY) < 0.0001)
+    }
+
+    @Test("The accessibility description speaks length and rotation")
+    func accessibilityDescription() {
+        let state = makeState()
+        state.lengthMillimeters = 150
+        #expect(state.accessibilityDescription == "15.0 cm long, rotated 0 degrees")
+        state.angle = .degrees(270)
+        #expect(state.accessibilityDescription == "15.0 cm long, rotated -90 degrees")
+    }
+
     // MARK: - Click-through
 
     @Test("Only the ruler and the banner capture the mouse")

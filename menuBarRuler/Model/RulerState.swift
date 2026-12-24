@@ -146,6 +146,32 @@ final class RulerState {
         clampOrigin(within: bounds)
     }
 
+    // MARK: - Step adjustments (VoiceOver and keyboard-style controls)
+
+    /// Turns the ruler by `degrees`, landing on a 15° step.
+    func stepAngle(byDegrees degrees: Double, within bounds: CGSize) {
+        updateAngle(radians: (angle.degrees + degrees) * .pi / 180, forceStepSnap: true)
+        constrainToBounds(bounds)
+    }
+
+    /// Lengthens or shortens the ruler about its center by `millimeters`.
+    func stepLength(byMillimeters millimeters: Double, within bounds: CGSize) {
+        updateLength(points: lengthPoints + CGFloat(millimeters * pointsPerMillimeter), within: bounds)
+        constrainToBounds(bounds)
+    }
+
+    /// Moves the ruler by a fixed distance, keeping it on screen.
+    func nudge(dx: CGFloat, dy: CGFloat, within bounds: CGSize) {
+        origin = CGPoint(x: origin.x + dx, y: origin.y + dy)
+        constrainToBounds(bounds)
+    }
+
+    /// Spoken summary of the ruler's current length and rotation.
+    var accessibilityDescription: String {
+        let degrees = Int(AngleSnapper.displayDegrees(for: angle).rounded())
+        return "\(unit.format(millimeters: lengthMillimeters)) long, rotated \(degrees) degrees"
+    }
+
     /// Whether a point (overlay coordinates) is over something the user can interact with:
     /// the ruler (handles are built into it) or the warning banner. Everywhere else, clicks
     /// should pass through to the apps underneath.

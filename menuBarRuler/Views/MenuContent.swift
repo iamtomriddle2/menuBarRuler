@@ -87,6 +87,7 @@ struct MenuContent: View {
                     Text("10").font(.caption2)
                 }
                 .labelsHidden()
+                .accessibilityValue("\(state.opacityLevel) out of 10")
             }
 
             Divider()
@@ -96,6 +97,7 @@ struct MenuContent: View {
                 Circle()
                     .fill(state.displayMetrics.isCalibrated ? Color.green : Color.orange)
                     .frame(width: 7, height: 7)
+                    .accessibilityHidden(true)   // Decorative; the status text says the same thing.
 
                 Text(state.displayMetrics.statusSummary)
                     .font(.caption)

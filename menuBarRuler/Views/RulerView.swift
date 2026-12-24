@@ -17,6 +17,12 @@ struct RulerView: View {
     /// Below this length the readout would run into the handles in the middle, so it is hidden.
     private static let minLengthForReadout: CGFloat = 290
 
+    /// Distance (points) moved by each VoiceOver "Move" action.
+    private static let nudgePoints: CGFloat = 20
+
+    /// Length change (millimeters) per VoiceOver increment / decrement on the pinch handle.
+    private static let lengthStepMillimeters: Double = 10
+
     @State private var dragStartOrigin: CGPoint?
 
     /// Difference between the ruler's angle and the pointer's angle when a rotation drag
@@ -55,6 +61,7 @@ struct RulerView: View {
                 lengthMillimeters: state.lengthMillimeters
             )
             .clipped()
+            .accessibilityHidden(true)
 
             // Live length and angle readout, on the side opposite the markings
             if width >= Self.minLengthForReadout {
@@ -71,6 +78,7 @@ struct RulerView: View {
                     maxHeight: .infinity,
                     alignment: handleEdge == .bottom ? .bottomLeading : .topLeading
                 )
+                .accessibilityHidden(true)   // The ruler's accessibility value already says this.
             }
 
             // Rotate and pinch handles, embedded in the middle of the ruler
@@ -107,14 +115,33 @@ struct RulerView: View {
         )
         .rotationEffect(state.angle, anchor: .center)
         .offset(x: state.origin.x - width / 2, y: state.origin.y - height / 2)
+        // VoiceOver: the ruler is one container whose value is its length and rotation. Dragging
+        // isn't possible with VoiceOver, so moving is offered as actions.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Ruler")
+        .accessibilityValue(state.accessibilityDescription)
+        .accessibilityAction(named: "Move Left") { state.nudge(dx: -Self.nudgePoints, dy: 0, within: overlaySize) }
+        .accessibilityAction(named: "Move Right") { state.nudge(dx: Self.nudgePoints, dy: 0, within: overlaySize) }
+        .accessibilityAction(named: "Move Up") { state.nudge(dx: 0, dy: -Self.nudgePoints, within: overlaySize) }
+        .accessibilityAction(named: "Move Down") { state.nudge(dx: 0, dy: Self.nudgePoints, within: overlaySize) }
     }
 
     /// Rotation handle: pivots the ruler around its center.
     private var rotateHandle: some View {
         handleButton(
             systemImage: "arrow.triangle.2.circlepath",
-            helpText: "Drag to rotate around the center (hold Shift for 15° steps)"
+            helpText: "Drag to rotate around the center (hold Shift for 15° steps)",
+            accessibilityLabel: "Rotate ruler",
+            accessibilityHint: "Swipe up or down to rotate in 15 degree steps.",
+            accessibilityValue: "\(Int(AngleSnapper.displayDegrees(for: state.angle).rounded())) degrees"
         )
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: state.stepAngle(byDegrees: 15, within: overlaySize)
+            case .decrement: state.stepAngle(byDegrees: -15, within: overlaySize)
+            @unknown default: break
+            }
+        }
         .draggableInOverlay(
             onChanged: { value in
                 if gesturePivot == nil { gesturePivot = state.origin }
@@ -141,8 +168,18 @@ struct RulerView: View {
     private var pinchHandle: some View {
         handleButton(
             systemImage: Self.pinchSymbolName,
-            helpText: "Drag along the ruler to extend or shorten it"
+            helpText: "Drag along the ruler to extend or shorten it",
+            accessibilityLabel: "Ruler length",
+            accessibilityHint: "Swipe up to lengthen or down to shorten by 1 centimeter.",
+            accessibilityValue: state.unit.format(millimeters: state.lengthMillimeters)
         )
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: state.stepLength(byMillimeters: Self.lengthStepMillimeters, within: overlaySize)
+            case .decrement: state.stepLength(byMillimeters: -Self.lengthStepMillimeters, within: overlaySize)
+            @unknown default: break
+            }
+        }
         .draggableInOverlay(
             onChanged: { value in
                 if pinchStartLength == nil { pinchStartLength = state.lengthPoints }
@@ -161,7 +198,13 @@ struct RulerView: View {
         )
     }
 
-    private func handleButton(systemImage: String, helpText: String) -> some View {
+    private func handleButton(
+        systemImage: String,
+        helpText: String,
+        accessibilityLabel: String,
+        accessibilityHint: String,
+        accessibilityValue: String
+    ) -> some View {
         Image(systemName: systemImage)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(.primary)
@@ -173,5 +216,8 @@ struct RulerView: View {
             )
             .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
             .help(helpText)
+            .accessibilityLabel(accessibilityLabel)
+            .accessibilityHint(accessibilityHint)
+            .accessibilityValue(accessibilityValue)
     }
 }
