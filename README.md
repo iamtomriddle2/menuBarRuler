@@ -142,7 +142,7 @@ xcodebuild test -project menuBarRuler.xcodeproj -scheme menuBarRuler -destinatio
 4. **Host the policy and support pages:** `docs/privacy.md` and `docs/index.md` are ready (the contact email is already filled in); turn on GitHub Pages (repo **Settings → Pages → Deploy from a branch → `main` / `/docs`**) and use those URLs as the privacy policy and support URLs.
 5. **Create the app record** in [App Store Connect](https://appstoreconnect.apple.com): name, category, description, keywords, screenshots, support URL, privacy policy URL, and the App Privacy answers (this app collects no data).
 6. **Upload a build:** Xcode → **Product → Archive** → **Distribute App → App Store Connect**. Optionally test first with TestFlight.
-7. **Submit for review** and respond to any feedback. In the review notes, say that this is a menu bar app with no window: the ruler icon appears in the menu bar and **Show Ruler** displays the ruler.
+7. **Submit for review** and respond to any feedback. Paste the text from `APP_REVIEW_NOTES.md` into the App Review notes (it explains where to find the menu bar icon, how to test, and why the "Uncalibrated" banner can appear).
 
 Resources: [App Store Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [App Store Connect Help](https://developer.apple.com/help/app-store-connect/) · [Distributing your app](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases) · Outside the App Store: [notarize and distribute directly](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
 
