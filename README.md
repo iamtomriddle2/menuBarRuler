@@ -165,3 +165,7 @@ Resources: [App Store Review Guidelines](https://developer.apple.com/app-store/r
 12. Tag the release (`git tag v1.0.0 && git push --tags`) so you can roll back to it.
 
 </details>
+
+---
+
+© 2026 iamtomriddle2. All rights reserved.
