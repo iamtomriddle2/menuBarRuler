@@ -1,36 +1,40 @@
 import AppKit
 import SwiftUI
 
-/// Interactive on-screen ruler body combining tick marks, zero-pivot anchor,
-/// live readout, resize end handle, and rotation grab handle.
+/// Interactive on-screen ruler: tick marks, live readout, and a rotate handle and a pinch
+/// (lengthen / shorten) handle built into the middle of the ruler.
 ///
-/// The view's frame is anchored at `.topLeading` so local `(0, 0)` (the exact zero
-/// tick along the top measuring edge) always stays pinned at `state.origin` during
-/// resizing and rotation.
+/// The ruler rotates around its center and lengthens or shortens symmetrically about it.
 struct RulerView: View {
     @Bindable var state: RulerState
     let overlaySize: CGSize
 
+    /// Pinch symbol for the length handle, falling back to arrows if the symbol is unavailable.
+    static let pinchSymbolName: String =
+        NSImage(systemSymbolName: "hand.pinch", accessibilityDescription: nil) != nil
+        ? "hand.pinch" : "arrow.left.and.right"
+
+    /// Below this length the readout would run into the handles in the middle, so it is hidden.
+    private static let minLengthForReadout: CGFloat = 290
+
     @State private var dragStartOrigin: CGPoint?
 
     /// Difference between the ruler's angle and the pointer's angle when a rotation drag
-    /// began, so grabbing the handle off-axis doesn't make the ruler jump.
+    /// began, so grabbing the handle off-center doesn't make the ruler jump.
     @State private var rotationGrabOffset: Double?
 
-    /// Handle placement frozen for the duration of a drag so handles never hop under the cursor.
-    @State private var lockedPlacement: HandlePlacement?
+    /// Ruler length (points) when a pinch drag began.
+    @State private var pinchStartLength: CGFloat?
 
-    /// Ruler pivot captured when a drag starts. Rotate and resize measure the pointer against
-    /// this fixed point, so edge clamping can't feed back into the gesture and make it jitter.
+    /// Ruler center captured when a rotation drag starts. The pointer is measured against this
+    /// fixed point, so edge clamping can't feed back into the gesture and make it jitter.
     @State private var gesturePivot: CGPoint?
-
-    /// Difference between the ruler's length and the pointer's projected length when a
-    /// resize drag began, so grabbing the handle past the end doesn't make the ruler jump.
-    @State private var resizeGrabOffset: CGFloat?
 
     var body: some View {
         let width = state.lengthPoints
         let height = RulerState.rulerThicknessPoints
+        // The handles sit in the half of the ruler that has no markings.
+        let handleEdge: Edge = state.tickEdge == .top ? .bottom : .top
 
         ZStack(alignment: .bottomLeading) {
             // Ruler body; its fill opacity follows the user's 0...10 opacity setting.
@@ -52,33 +56,40 @@ struct RulerView: View {
             )
             .clipped()
 
-            // Live length and angle readout tucked inside the lower half of the ruler
-            MeasurementReadout(
-                lengthMillimeters: state.lengthMillimeters,
-                unit: state.unit,
-                angle: state.angle,
-                isSnapped: state.isSnappedToGuide
-            )
-            .padding(.leading, 10)
-            .padding(state.tickEdge == .top ? .bottom : .top, 6)
-            // Keep the readout on the side opposite the markings.
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: state.tickEdge == .top ? .bottomLeading : .topLeading)
+            // Live length and angle readout, on the side opposite the markings
+            if width >= Self.minLengthForReadout {
+                MeasurementReadout(
+                    lengthMillimeters: state.lengthMillimeters,
+                    unit: state.unit,
+                    angle: state.angle,
+                    isSnapped: state.isSnappedToGuide
+                )
+                .padding(.leading, 10)
+                .padding(handleEdge == .bottom ? .bottom : .top, 6)
+                .frame(
+                    maxWidth: .infinity,
+                    maxHeight: .infinity,
+                    alignment: handleEdge == .bottom ? .bottomLeading : .topLeading
+                )
+            }
 
-            // Zero-end pivot indicator dot
-            Circle()
-                .fill(Color.accentColor)
-                .frame(width: 7, height: 7)
-                .overlay(Circle().strokeBorder(.white, lineWidth: 1))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: state.tickEdge == .top ? .topLeading : .bottomLeading)
-                .offset(x: -3.5, y: state.tickEdge == .top ? -3.5 : 3.5)
-                .allowsHitTesting(false)
+            // Rotate and pinch handles, embedded in the middle of the ruler
+            HStack(spacing: 12) {
+                rotateHandle
+                pinchHandle
+            }
+            .padding(handleEdge == .bottom ? .bottom : .top, 4)
+            .frame(
+                maxWidth: .infinity,
+                maxHeight: .infinity,
+                alignment: handleEdge == .bottom ? .bottom : .top
+            )
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
         // Body drag moves the entire ruler while clamping to the target screen.
         .draggableInOverlay(
             onChanged: { value in
-                beginInteractionIfNeeded()
                 if dragStartOrigin == nil {
                     dragStartOrigin = state.origin
                 }
@@ -91,60 +102,22 @@ struct RulerView: View {
             },
             onEnded: { _ in
                 dragStartOrigin = nil
-                endInteraction()
                 state.constrainToBounds(overlaySize)
             }
         )
-        // Handles sit in an overlay so the layout frame remains strictly `(width, height)`.
-        // They normally sit past the far end, but move to whichever side of the ruler is
-        // still on-screen when the ruler is pushed against an edge.
-        .overlay(alignment: .topLeading) {
-            handlesOverlay
-        }
-        .rotationEffect(state.angle, anchor: state.tickEdge == .top ? .topLeading : .bottomLeading)
-        .offset(x: state.origin.x, y: state.origin.y - state.pivotLocalY)
+        .rotationEffect(state.angle, anchor: .center)
+        .offset(x: state.origin.x - width / 2, y: state.origin.y - height / 2)
     }
 
-    private func beginInteractionIfNeeded() {
-        if lockedPlacement == nil {
-            lockedPlacement = state.handlePlacement(in: overlaySize)
-        }
-        if gesturePivot == nil {
-            gesturePivot = state.origin
-        }
-    }
-
-    private func endInteraction() {
-        lockedPlacement = nil
-        gesturePivot = nil
-    }
-
-    /// Rotation and resize handles, positioned by `HandlePlacement`.
-    private var handlesOverlay: some View {
-        let placement = lockedPlacement ?? state.handlePlacement(in: overlaySize)
-        let centers = placement.centers(
-            lengthPoints: state.lengthPoints,
-            thickness: RulerState.rulerThicknessPoints
-        )
-        let half = RulerState.handleDiameterPoints / 2
-
-        return ZStack(alignment: .topLeading) {
-            rotateHandle
-                .offset(x: centers.rotate.x - half, y: centers.rotate.y - half)
-            resizeHandle
-                .offset(x: centers.resize.x - half, y: centers.resize.y - half)
-        }
-    }
-
-    /// Rotation grab handle: pivots around the zero end.
+    /// Rotation handle: pivots the ruler around its center.
     private var rotateHandle: some View {
         handleButton(
             systemImage: "arrow.triangle.2.circlepath",
-            helpText: "Drag to rotate around zero end (hold Shift for 15° steps)"
+            helpText: "Drag to rotate around the center (hold Shift for 15° steps)"
         )
         .draggableInOverlay(
             onChanged: { value in
-                beginInteractionIfNeeded()
+                if gesturePivot == nil { gesturePivot = state.origin }
                 let pivot = gesturePivot ?? state.origin
                 let pointerRadians = RulerGestures.angleRadians(from: pivot, to: value.location)
                 if rotationGrabOffset == nil {
@@ -158,36 +131,31 @@ struct RulerView: View {
             },
             onEnded: { _ in
                 rotationGrabOffset = nil
-                endInteraction()
+                gesturePivot = nil
                 state.constrainToBounds(overlaySize)
             }
         )
     }
 
-    /// Resize handle: stretches or shrinks the ruler along its current axis.
-    private var resizeHandle: some View {
+    /// Pinch handle: drag along the ruler to lengthen or shorten it about its center.
+    private var pinchHandle: some View {
         handleButton(
-            systemImage: "arrow.left.and.right",
-            helpText: "Drag to resize ruler length"
+            systemImage: Self.pinchSymbolName,
+            helpText: "Drag along the ruler to extend or shorten it"
         )
         .draggableInOverlay(
             onChanged: { value in
-                beginInteractionIfNeeded()
-                let pivot = gesturePivot ?? state.origin
-                let projected = RulerGestures.projectedLengthPoints(
-                    from: pivot,
-                    to: value.location,
-                    angle: state.angle
+                if pinchStartLength == nil { pinchStartLength = state.lengthPoints }
+                let delta = RulerGestures.translationAlongAxis(value.translation, angle: state.angle)
+                // Both ends move, so the length changes by twice the drag distance.
+                state.updateLength(
+                    points: (pinchStartLength ?? state.lengthPoints) + 2 * delta,
+                    within: overlaySize
                 )
-                if resizeGrabOffset == nil {
-                    resizeGrabOffset = state.lengthPoints - projected
-                }
-                state.updateLength(points: projected + (resizeGrabOffset ?? 0), within: overlaySize)
                 state.constrainToBounds(overlaySize)
             },
             onEnded: { _ in
-                resizeGrabOffset = nil
-                endInteraction()
+                pinchStartLength = nil
                 state.constrainToBounds(overlaySize)
             }
         )

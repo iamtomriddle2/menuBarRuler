@@ -36,20 +36,15 @@ final class RulerState {
         Double(opacityLevel) / Double(Self.opacityLevelRange.upperBound)
     }
 
-    /// Which long edge carries the markings. The zero pivot sits at that edge's left end.
-    private(set) var tickEdge: TickEdge = .top
+    /// Which long edge carries the markings.
+    var tickEdge: TickEdge = .top
 
-    /// Vertical position of the zero pivot inside the ruler body (0 = top edge).
-    var pivotLocalY: CGFloat {
-        tickEdge == .top ? 0 : Self.rulerThicknessPoints
-    }
-
-    /// Position of the ruler's zero (`0`) pivot in overlay-local coordinates
-    /// (origin at top-left of the target screen overlay). This is the zero tick on the
-    /// marked edge: the top-left corner for top markings, the bottom-left for bottom markings.
+    /// Overlay-local position of the ruler's center (origin at the top-left of the target screen
+    /// overlay). The ruler rotates around this point and lengthens or shortens symmetrically
+    /// about it.
     var origin: CGPoint = CGPoint(x: 160, y: 260)
 
-    /// Clockwise rotation around `origin` (the zero end of the measuring edge).
+    /// Clockwise rotation around `origin` (the center of the ruler).
     var angle: Angle = .zero
 
     /// Physical length of the ruler along its measuring edge in millimeters.
@@ -78,33 +73,17 @@ final class RulerState {
     }
 
     /// Converts a point in ruler-body space (where `(0, 0)` is the body's top-left corner)
-    /// into overlay-local coordinates, rotating around the zero pivot.
+    /// into overlay-local coordinates, rotating around the ruler's center.
     func localToOverlay(_ point: CGPoint) -> CGPoint {
         let radians = angle.radians
         let cosA = cos(radians)
         let sinA = sin(radians)
-        let dx = point.x
-        let dy = point.y - pivotLocalY
+        let dx = point.x - lengthPoints / 2
+        let dy = point.y - Self.rulerThicknessPoints / 2
         return CGPoint(
             x: origin.x + dx * cosA - dy * sinA,
             y: origin.y + dx * sinA + dy * cosA
         )
-    }
-
-    /// Moves the markings to another edge without moving the ruler body on screen:
-    /// the pivot relocates to the new zero tick and `origin` is recomputed to match.
-    func setTickEdge(_ edge: TickEdge, within bounds: CGSize) {
-        guard edge != tickEdge else { return }
-        let newPivotY = edge == .top ? 0 : Self.rulerThicknessPoints
-        let newOrigin = localToOverlay(CGPoint(x: 0, y: newPivotY))
-        tickEdge = edge
-        origin = newOrigin
-        clampOrigin(within: bounds)
-    }
-
-    /// Overlay-local position of the far end of the measuring edge.
-    var endPoint: CGPoint {
-        localToOverlay(CGPoint(x: lengthPoints, y: 0))
     }
 
     /// Centers the ruler horizontally at 0° within the given overlay size.
@@ -115,30 +94,15 @@ final class RulerState {
             Self.defaultLengthMM,
             max(Self.minLengthMM, Double(max(0, bounds.width - 120)) / pointsPerMillimeter)
         )
-        let x = max(Self.screenMarginPoints, (bounds.width - lengthPoints) / 2.0)
-        let y = max(Self.screenMarginPoints + 40, (bounds.height - Self.rulerThicknessPoints) / 2.0)
-        origin = CGPoint(x: x, y: y + pivotLocalY)
+        let centerY = max(
+            Self.screenMarginPoints + 40 + Self.rulerThicknessPoints / 2,
+            bounds.height / 2.0
+        )
+        origin = CGPoint(x: bounds.width / 2.0, y: centerY)
         constrainToBounds(bounds)
     }
 
-    /// Picks the first handle placement whose handles are both fully on-screen, preferring
-    /// the far end of the ruler, then below, above, and before the zero end.
-    func handlePlacement(in bounds: CGSize) -> HandlePlacement {
-        let inset = Self.handleDiameterPoints / 2 + 2
-        for placement in HandlePlacement.allCases {
-            let centers = placement.centers(lengthPoints: lengthPoints, thickness: Self.rulerThicknessPoints)
-            let onScreen = [centers.rotate, centers.resize]
-                .map(localToOverlay)
-                .allSatisfy { point in
-                    point.x >= inset && point.x <= bounds.width - inset &&
-                    point.y >= inset && point.y <= bounds.height - inset
-                }
-            if onScreen { return placement }
-        }
-        return .inside
-    }
-
-    /// Updates rotation around the zero pivot, applying magnetic or Shift-forced snapping.
+    /// Updates rotation around the ruler's center, applying magnetic or Shift-forced snapping.
     func updateAngle(radians: Double, forceStepSnap: Bool) {
         let snapped = AngleSnapper.snappedAngle(fromRadians: radians, forceStepSnap: forceStepSnap)
         angle = snapped.angle
@@ -146,7 +110,7 @@ final class RulerState {
     }
 
     /// Longest ruler (in points) that still fits entirely inside `bounds` at `angle`.
-    /// Keeping the whole body on-screen guarantees the handles always have a reachable spot.
+    /// Keeping the whole body on-screen keeps the ruler (and the handles built into it) reachable.
     static func maxLengthPoints(atAngle angle: Angle, within bounds: CGSize) -> CGFloat {
         let radians = angle.radians
         let cosA = abs(cos(radians))
@@ -183,28 +147,17 @@ final class RulerState {
     }
 
     /// Whether a point (overlay coordinates) is over something the user can interact with:
-    /// the ruler body, a handle, or the warning banner. Everywhere else, clicks should pass
-    /// through to the apps underneath.
+    /// the ruler (handles are built into it) or the warning banner. Everywhere else, clicks
+    /// should pass through to the apps underneath.
     func isInteractive(at point: CGPoint, in bounds: CGSize) -> Bool {
-        // Ruler body: undo the rotation around the pivot and test against the unrotated rectangle.
+        // Ruler body: undo the rotation around the center and test against the unrotated rectangle.
         let radians = angle.radians
         let dx = point.x - origin.x
         let dy = point.y - origin.y
-        let localX = dx * cos(radians) + dy * sin(radians)
-        let localY = -dx * sin(radians) + dy * cos(radians) + pivotLocalY
+        let localX = dx * cos(radians) + dy * sin(radians) + lengthPoints / 2
+        let localY = -dx * sin(radians) + dy * cos(radians) + Self.rulerThicknessPoints / 2
         if localX >= 0, localX <= lengthPoints, localY >= 0, localY <= Self.rulerThicknessPoints {
             return true
-        }
-
-        // Handles
-        let centers = handlePlacement(in: bounds)
-            .centers(lengthPoints: lengthPoints, thickness: Self.rulerThicknessPoints)
-        let hitRadius = Self.handleDiameterPoints / 2 + 4
-        for center in [centers.rotate, centers.resize] {
-            let overlayPoint = localToOverlay(center)
-            if hypot(overlayPoint.x - point.x, overlayPoint.y - point.y) <= hitRadius {
-                return true
-            }
         }
 
         // Warning banner (approximate region while it is showing)
@@ -245,7 +198,7 @@ final class RulerState {
             if minX < margin { deltaX = margin - minX }
             else if maxX > bounds.width - margin { deltaX = (bounds.width - margin) - maxX }
         } else {
-            // If a long rotated ruler exceeds the screen width, keep the zero pivot inside bounds.
+            // If a long rotated ruler exceeds the screen width, keep its center inside bounds.
             let clampedX = min(max(origin.x, margin), bounds.width - margin)
             deltaX = clampedX - origin.x
         }

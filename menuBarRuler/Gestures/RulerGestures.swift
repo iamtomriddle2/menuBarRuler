@@ -20,6 +20,13 @@ enum RulerGestures {
         return CGFloat(max(0, projection))
     }
 
+    /// Distance a drag has moved along the ruler's axis (positive toward the far end), used by the
+    /// pinch handle to lengthen or shorten the ruler.
+    static func translationAlongAxis(_ translation: CGSize, angle: Angle) -> CGFloat {
+        let radians = angle.radians
+        return translation.width * cos(radians) + translation.height * sin(radians)
+    }
+
     /// Computes the clockwise angle (in radians) from the zero pivot (`origin`)
     /// to the pointer in overlay coordinates.
     static func angleRadians(from origin: CGPoint, to pointer: CGPoint) -> Double {

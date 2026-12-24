@@ -5,14 +5,13 @@ A macOS menu bar app that summons a dynamic on-screen ruler — moveable, resiza
 ## Features
 
 - **Lives in the menu bar** — toggle the ruler, reset position/angle, pick a unit, check calibration status, or quit from the dropdown
-- **Click-through overlay** — floats transparently over the target display; the mouse is only captured while the pointer is over the ruler, its handles, or the warning banner, so you can keep using the windows and tabs underneath
-- **Moveable, resizable & rotatable** — drag the ruler body to move, drag the end resize handle to stretch/shrink, and drag the rotation grab handle (mouse 1) to pivot around the zero (`0`) end
+- **Click-through overlay** — floats transparently over the target display; the mouse is only captured while the pointer is over the ruler or the warning banner, so you can keep using the windows and tabs underneath
+- **Moveable, resizable & rotatable** — drag the ruler body to move it; the rotate and pinch handles are built into the middle of the ruler, so there are no buttons floating around it. Rotating pivots around the ruler's center, and the pinch handle lengthens or shortens it symmetrically about the center
 - **Angle snapping** — magnetically snaps near cardinal and diagonal angles (0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°); hold `Shift` while rotating for strict 15° steps
 - **Real-world accurate on built-in displays** — measurements are based on Apple's published panel specs for Apple Silicon Macs (M1–M5+ MacBook Air/Pro and 24-inch iMac), not manual calibration
 - **Built-in screen clamping & desktop warning** — clamps the ruler inside the built-in display's visible area (below the menu bar, clear of the Dock) so it cannot be dragged onto an external monitor; on desktop Macs (Mac mini, Mac Studio, Mac Pro) or clamshell mode, falls back to EDID dimensions and shows an **Uncalibrated / Approximate** warning banner
 - **Always fits the screen** — the ruler can't be extended past the screen edge, and it shortens automatically if rotating it would push it off-screen
-- **Handles always reachable** — the rotate and resize handles normally sit past the far end of the ruler, and move to the bottom, top, or zero end whenever the ruler is pushed against a screen edge
-- **Markings on top or bottom** — choose which long edge of the ruler carries the tick marks; the zero pivot follows the marked edge
+- **Markings on top or bottom** — choose which long edge of the ruler carries the tick marks
 - **Adjustable opacity** — a 0–10 slider in the menu bar dropdown sets how see-through the ruler body is (0 = transparent, 10 = opaque)
 - **Multiple units** — centimeters (`cm`), millimeters (`mm`), and fractional inches (`in` with 1/2", 1/4", 1/8", and 1/16" tick marks)
 
@@ -46,9 +45,9 @@ The ruler is calibrated for a Mac's **built-in display** only. External monitors
 | --- | --- |
 | **Show / hide ruler** | Click the ruler icon in the menu bar → **Show Ruler** / **Hide Ruler** |
 | **Move ruler** | Drag the ruler body (mouse 1) — clamped to the target screen |
-| **Rotate around zero (`0`) end** | Drag the circular **rotate handle** at the far end (mouse 1) |
+| **Rotate around the center** | Drag the circular **rotate handle** in the middle of the ruler (mouse 1) |
 | **Snap angle** | Automatically snaps within 3.5° of 0°, 45°, 90°, etc.; hold `Shift` for strict 15° steps |
-| **Resize length** | Drag the **resize handle** (`↔`) at the far end (mouse 1) |
+| **Lengthen / shorten** | Drag the **pinch handle** (hand icon) in the middle of the ruler along its length (mouse 1) |
 | **Switch units** | Menu bar dropdown → **CM** / **MM** / **IN** |
 | **Move markings to top / bottom** | Menu bar dropdown → **Markings** → **Top** / **Bottom** |
 | **Change opacity** | Menu bar dropdown → **Opacity** slider (0–10) |
@@ -68,8 +67,7 @@ menuBarRuler/                              (repository root)
 │   ├── Model/
 │   │   ├── MeasurementUnit.swift          cm / mm / fractional inches, tick rules & formatting
 │   │   ├── TickEdge.swift                 Top / bottom marked-edge setting
-│   │   ├── HandlePlacement.swift          Where the rotate / resize handles sit (relocates near edges)
-│   │   └── RulerState.swift               @Observable state: origin pivot, angle, length, clamping
+│   │   └── RulerState.swift               @Observable state: center pivot, angle, length, clamping
 │   ├── Display/
 │   │   ├── DisplayMetricsProviding.swift  Protocol + DisplayMetrics / CalibrationSource models
 │   │   ├── MacModelSpecs.swift            Apple Silicon built-in display specs (hw.model lookup)
@@ -79,7 +77,7 @@ menuBarRuler/                              (repository root)
 │   │   └── RulerPanelController.swift     Panel lifecycle, overlay view & display-change observer
 │   ├── Views/
 │   │   ├── MenuContent.swift              MenuBarExtra dropdown: toggle, reset, unit, status, quit
-│   │   ├── RulerView.swift                Ruler body, zero-pivot anchor, resize & rotation handles
+│   │   ├── RulerView.swift                Ruler body with built-in rotate & pinch handles
 │   │   ├── TickMarksView.swift            Canvas-based tick marks & numeric labels
 │   │   ├── MeasurementReadout.swift       Live length & angle readout pill
 │   │   └── UncalibratedBanner.swift       Warning banner for desktop/clamshell/unknown displays

@@ -49,10 +49,7 @@ struct MenuContent: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                Picker("Markings", selection: Binding(
-                    get: { state.tickEdge },
-                    set: { state.setTickEdge($0, within: state.displayMetrics.visibleFrame.size) }
-                )) {
+                Picker("Markings", selection: $state.tickEdge) {
                     ForEach(TickEdge.allCases) { edge in
                         Text(edge.displayName).tag(edge)
                     }
